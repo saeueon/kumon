@@ -1,4 +1,9 @@
 @font-face {
+  font-family: "Gaegu";
+  src: url("../fonts/gaegu-sub.woff2") format("woff2");
+  font-weight: 700; font-display: block;
+}
+@font-face {
   font-family: "Pretendard";
   src: url("../fonts/PretendardVariable.woff2") format("woff2-variations"),
        url("../fonts/PretendardVariable.woff2") format("woff2");
@@ -361,3 +366,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .pf-msg { position: absolute; right: 0; top: -19px; text-align: right; font-size: 11px; line-height: 13px; color: #EF4444; white-space: nowrap; pointer-events: none; }
 
 #stage img { max-width: none; }
+
+#tInk { position:absolute; left:0; top:0; width:1133px; height:744px; pointer-events:none; overflow:visible }
+#tInk .tpen { filter: drop-shadow(0 2px 4px rgba(0,0,0,.18)) }
