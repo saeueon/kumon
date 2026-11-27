@@ -59,7 +59,7 @@ img { -webkit-user-drag: none; user-select: none; }
   position: absolute; display: block; padding: 0; margin: 0;
   border: 0; background: transparent; cursor: pointer;
   border-radius: 10px; outline: none;
-  transition: background-color .06s linear;
+  transition: background-color .2s ease;
 }
 .hit.pressed { background: rgba(10, 10, 10, .07); }
 .hit.dark.pressed { background: rgba(10, 10, 10, .12); }
@@ -73,8 +73,8 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes barfill { to { width: 100%; } }
 
 /* 마이페이지 토글 */
-.toggle { position: absolute; width: 44px; height: 26px; border-radius: 999px; background: var(--green); border: 0; padding: 0; cursor: pointer; transition: background-color .18s; }
-.toggle::after { content: ""; position: absolute; top: 2px; left: 20px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); transition: left .18s; }
+.toggle { position: absolute; width: 44px; height: 26px; border-radius: 999px; background: var(--green); border: 0; padding: 0; cursor: pointer; transition: background-color .2s ease; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 20px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); transition: left .2s ease; }
 .toggle.off { background: #DADADA; }
 .toggle.off::after { left: 2px; }
 
@@ -120,21 +120,24 @@ img { -webkit-user-drag: none; user-select: none; }
 #palette button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--green); }
 
 /* AI 캐릭터 */
+/* 수업 화면을 하나의 쌓임 맥락으로 묶어, 안쪽 z-index(AI 캐릭터 등)가 dim·모달 위로 올라가지 않게 함 */
+#scr-video { isolation: isolate; }
 #ai { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; }
 #ai[hidden] { display: none; }
-/* 캐릭터: 화이트보드 우하단에서 페이드인 (투명 배경 스프라이트) */
+/* 캐릭터: 제자리에서 페이드 인/아웃 (투명 배경 스프라이트) */
 #aiImg {
   position: absolute; left: 676px; top: 520px; width: 180px; height: 180px;
   cursor: pointer; pointer-events: auto;
   animation: aiIn .7s cubic-bezier(.2,.8,.2,1) both;
 }
 #aiCanvas { display: block; width: 180px; height: 180px; pointer-events: none; }
-@keyframes aiIn { from { opacity: 0; transform: translate(40px, 40px); } to { opacity: 1; transform: none; } }
+/* 경청(줌인) 마지막 크기 → 등장 모션 크기로 복귀. 기준점은 캐릭터 발 아래 */
+#aiCanvas.back { transform-origin: 89.9px 167.5px; animation: aiBack .4s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes aiBack { from { transform: translate(3.5px, 8.4px) scale(1.107); } to { transform: none; } }
+@keyframes aiIn { from { opacity: 0; } to { opacity: 1; } }
 #ai.leaving #aiImg { animation: aiOut .35s ease-in both; }
 #ai.leaving #aiBubble { opacity: 0; transition: opacity .15s; }
-@keyframes aiOut { to { opacity: 0; transform: translate(40px, 40px); } }
-#aiBubble { opacity: 0; transition: opacity .15s; }
-@keyframes aiOut { to { opacity: 0; transform: translate(120px, 140px) scale(.4) rotate(12deg); } }
+@keyframes aiOut { to { opacity: 0; } }
 #aiBubble {
   position: absolute; left: 470px; top: 492px;
   width: 240px; padding: 14px 16px; pointer-events: auto;
@@ -164,7 +167,7 @@ img { -webkit-user-drag: none; user-select: none; }
 #noteHits .hit { left: 896px; width: 200px; border-radius: 12px; }
 #chip { position: absolute; left: 886px; top: 354px; width: 220px; pointer-events: none; }
 #controls .ctl { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-#controls .ctl img { width: 44px; height: 44px; display: block; pointer-events: none; }
+#controls .ctl img { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: block; pointer-events: none; transition: opacity .2s ease; }
 
 /* 채팅 */
 #chat { position: absolute; left: 896px; top: 116px; width: 200px; height: 531px; display: none; }
@@ -205,7 +208,7 @@ img { -webkit-user-drag: none; user-select: none; }
 #chatSend {
   flex: none; width: 44px; height: 30px; border: 0; border-radius: 6px; padding: 0;
   background: var(--gray-200); color: #999; font-size: 11px; font-weight: 600; cursor: pointer;
-  transition: background-color .12s, color .12s;
+  transition: background-color .2s ease, color .2s ease;
 }
 #chatSend:not(:disabled) { background: var(--green); color: #fff; }
 #chatSend:not(:disabled):active { background: var(--green-600); }
@@ -217,10 +220,26 @@ img { -webkit-user-drag: none; user-select: none; }
 .modal > img { position: absolute; left: -10px; top: -10px; display: block; pointer-events: none; }
 #modal-exit { left: 404px; top: 298px; width: 324px; height: 148px; }
 #modal-exit > img { width: 344px; }
-#modal-leave { left: 404px; top: 286px; width: 324px; height: 172px; }
-#modal-leave > img { width: 344px; }
+#modal-leave { left: 386.5px; top: 286px; width: 360px; height: 172px; }
+#modal-leave > img { left: -40px; top: -40px; width: 440px; } /* 그림자 여백 40px 포함 */
 #modal-soon { left: 376px; top: 216px; width: 380px; height: 312px; }
 #modal-soon > img { width: 400px; }
+/* 준비 중 모달 일러스트 모션 (Figma modal_comingsoon, 2초 1회)
+   일러스트 박스(24,24 / 332×120)에서 잘리고, 각 요소가 대각선으로 들어오며 페이드인 */
+.soon-art { position: absolute; left: 24px; top: 24px; width: 332px; height: 120px; overflow: hidden; border-radius: 8px; pointer-events: none; }
+.soon-art img { position: absolute; left: -34px; top: -34px; width: 400px; height: 332px; opacity: 0; }
+#modal-soon.play .soon-art img {
+  animation: soonMove var(--md) cubic-bezier(.16, 1, .3, 1) var(--dl) both, soonFade var(--fd) ease-out var(--dl) both;
+}
+.soon-art .l0 { --dx: -22px; --dy: -16px; --dl: 0s;     --md: .586s; --fd: .341s; --op: .3; } /* 거꾸로 매달린 육몬이 */
+.soon-art .l1 { --dx: 24px;  --dy: 20px;  --dl: .202s;  --md: .700s; --fd: .196s; }           /* 육몬이 */
+.soon-art .l2 { --dx: 18px;  --dy: -10px; --dl: .293s;  --md: .910s; --fd: .390s; }           /* ✨ 오른쪽 */
+.soon-art .l3 { --dx: -14px; --dy: 10px;  --dl: .371s;  --md: .831s; --fd: .356s; }           /* ✨ 가운데 */
+@keyframes soonMove { from { transform: translate(var(--dx), var(--dy)); } to { transform: none; } }
+@keyframes soonFade { from { opacity: 0; } to { opacity: var(--op, 1); } }
+@media (prefers-reduced-motion: reduce) {
+  #modal-soon.play .soon-art img { animation: none; opacity: var(--op, 1); }
+}
 .modal .hit { border-radius: 12px; }
 
 /* 토스트 */
@@ -249,7 +268,8 @@ img { -webkit-user-drag: none; user-select: none; }
   background: #fff; border: 1px solid var(--gray-200); border-radius: 999px;
   box-shadow: 0 2px 10px rgba(0,0,0,.06);
 }
-.pg { width: 32px; height: 32px; border: 0; padding: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.pg { width: 32px; height: 32px; border: 0; padding: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; transition: background-color .2s ease; }
+.pg svg { transition: stroke .2s ease; }
 .pg svg { width: 18px; height: 18px; fill: none; stroke: #171717; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pg:disabled svg { stroke: #C7C7C7; }
 .pg:not(:disabled):active { background: var(--gray-50); }
@@ -272,15 +292,23 @@ img { -webkit-user-drag: none; user-select: none; }
 .char-video { position: absolute; left: 515px; top: 285px; width: 103px; height: 103px; display: block; mix-blend-mode: multiply; pointer-events: none; background: #fff; }
 
 /* hover / pressed: Figma 상태 이미지 */
-.hit.hv { background-repeat: no-repeat; }
+/* 상태 이미지를 가상 요소 두 장(hover·pressed)으로 겹쳐 두고 opacity로 0.2초 전환 */
+.hit.hv::before, .hit.hv::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background-repeat: no-repeat; background-size: var(--bs); background-position: var(--bp);
+  opacity: 0; transition: opacity .2s ease;
+}
+.hit.hv::before { background-image: var(--hov); }
+.hit.hv::after { background-image: var(--prs); }
+.hit.hv.pressed::after { opacity: 1; }
 @media (hover: hover) {
-  .hit.hv:hover { background-image: var(--hov); }
+  .hit.hv:hover::before { opacity: 1; }
   .hit:not(.hv):not(.nofb):hover { background-color: rgba(10, 10, 10, .04); }
   .pg:not(:disabled):hover { background: var(--gray-50); }
   #chatSend:not(:disabled):hover { background: var(--green-600); }
   .toggle:hover { filter: brightness(.96); }
 }
-.hit.hv.pressed { background-color: transparent; background-image: var(--prs); background-repeat: no-repeat; }
+.hit.hv.pressed { background-color: transparent; }
 
 /* ===== iPad 홈 화면 (화면 크기에 맞춰 다시 배치) ===== */
 #home {
@@ -306,7 +334,7 @@ img { -webkit-user-drag: none; user-select: none; }
   border: 0; padding: 0; background: none; color: #fff; font: inherit; cursor: pointer;
   transform: translateX(-50%); -webkit-tap-highlight-color: transparent;
 }
-.hs-app img { width: calc(68px * var(--k)); height: calc(68px * var(--k)); display: block; transition: transform .12s, filter .12s; filter: drop-shadow(0 calc(2px * var(--k)) calc(6px * var(--k)) rgba(0,0,0,.12)); }
+.hs-app img { width: calc(68px * var(--k)); height: calc(68px * var(--k)); display: block; transition: transform .2s ease, filter .2s ease; filter: drop-shadow(0 calc(2px * var(--k)) calc(6px * var(--k)) rgba(0,0,0,.12)); }
 .hs-app span { font-size: calc(12px * var(--k)); font-weight: 500; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 4px rgba(0,0,0,.25); }
 .hs-app:active img, .hs-app.press img { transform: scale(.92); filter: brightness(.85); }
 @media (hover: hover) { .hs-app:hover img { filter: brightness(1.06) drop-shadow(0 4px 10px rgba(0,0,0,.18)); } }
@@ -343,13 +371,15 @@ img { -webkit-user-drag: none; user-select: none; }
 /* 내 정보 수정 */
 .pf-avatar { position: absolute; left: 354px; top: 140px; width: 120px; height: 120px; pointer-events: none; }
 .pf-opt { position: absolute; width: 78.5px; height: 64px; pointer-events: none; }
+.pf-opt.on { opacity: 0; transition: opacity .2s ease; }
+.pf-opt.on.sel { opacity: 1; }
 .pf-field { position: absolute; height: 44px; display: block; }
 .pf-input {
   position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; padding: 0 14px;
   border: 1px solid #EBEBEB; border-radius: 10px; background: #fff; color: #171717;
   font: 400 15px/18px "Pretendard", sans-serif; letter-spacing: 0; outline: none;
   -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text;
-  transition: border-color .12s, box-shadow .12s;
+  transition: border-color .2s ease, box-shadow .2s ease;
 }
 .pf-field.is-select .pf-input {
   padding-right: 36px; cursor: pointer;
@@ -364,3 +394,6 @@ img { -webkit-user-drag: none; user-select: none; }
 
 #tInk { position:absolute; left:0; top:0; width:1133px; height:744px; pointer-events:none; overflow:visible }
 #tInk .tpen { filter: drop-shadow(0 2px 4px rgba(0,0,0,.18)) }
+
+/* 모든 버튼 상태 전환 0.2초 */
+#chatSend, #palette button, #toolSwatch { transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
