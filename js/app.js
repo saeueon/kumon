@@ -489,15 +489,20 @@
     renderVideo();
   }
 
+  let inClass = false;
   function startClass() {
+    inClass = true;
     startCam();
     tStart = Date.now(); tick();
     $$('.tv video').forEach(play);
     if (S.ai !== 'off') setAI('on');
     clearInterval(tInt); tInt = setInterval(tick, 1000);
     renderDoc(); renderVideo();
+    window.TeacherInk && TeacherInk.show(page, 2500);
   }
   function stopClass() {
+    inClass = false;
+    window.TeacherInk && TeacherInk.pause(page);
     try { $('#myCamVideo').pause(); } catch (e) {}
     clearInterval(tInt); tInt = null;
     $('#chatInput').blur();
@@ -506,6 +511,7 @@
     Object.assign(S, { fold: false, tool: 'pen', tab: 'video', mic: true, cam: true, hand: false, color: '#59CC03' });
     setAI('off');
     $('#palette').hidden = true;
+    window.TeacherInk && TeacherInk.reset();
     clearInk();
     resetChat();
     renderDoc(); renderVideo();
@@ -584,7 +590,13 @@
     $('#pgN').textContent = `${n + 1} / ${PAGES.length}`;
     $('#pgPrev').disabled = n === 0; $('#pgNext').disabled = n === PAGES.length - 1;
     redraw();
+    if (inClass && window.TeacherInk) TeacherInk.show(n, 1200);
   }
+  if (window.TeacherInk) TeacherInk.onSay(msg => {
+    if (!inClass) return;
+    append({ who: 't', msgs: [msg], time: now() });
+    if (S.tab !== 'chat') toast('김구몬 선생님이 메시지를 보냈어요');
+  });
   $('#pgPrev').addEventListener('click', () => setPage(page - 1));
   $('#pgNext').addEventListener('click', () => setPage(page + 1));
   function resizeInk() {
