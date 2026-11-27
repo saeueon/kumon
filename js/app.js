@@ -353,6 +353,7 @@
     pdoc.classList.toggle('fold', S.fold);
     $('#pdocImg').src = `img/p/pdoc_${S.fold ? 'on' : 'off'}_${S.ai === 'off' ? 'off' : 'on'}.png`;
     $('#toolsImg').src = `img/p/tool_${S.tool}.png`;
+    $$('#toolHits .hit').forEach(applyHv); // 선택이 바뀌면 hover 상태 이미지도 즉시 갱신
     const sw = $('#toolSwatch'); sw.style.background = S.color; sw.classList.toggle('sel', S.tool === 'color');
     $('#ink').classList.toggle('cursor', S.tool === 'cursor' || S.tool === 'color');
     if (S.fold) $('#palette').hidden = true;
@@ -717,7 +718,7 @@
 
   const pdocHv = mode => () => ({ hov: `img/h/pdoc_${S.fold ? 'on' : 'off'}_${S.ai === 'off' ? 'off' : 'on'}_hover.png`, prs: `img/h/pdoc_${S.fold ? 'on' : 'off'}_${S.ai === 'off' ? 'off' : 'on'}_pressed.png`, x: 14, y: 14, w: S.fold ? 74 : 116, h: 716 });
   ['#btnFold', '#btnAI', '#btnUndo', '#btnRedo'].forEach(s => regHv($(s), pdocHv()));
-  $$('#toolHits .hit').forEach(b => regHv(b, () => ({ hov: `img/h/tg_${S.tool}_hover.png`, x: 24, y: 209, w: 54, h: 390 })));
+  $$('#toolHits .hit').forEach(b => regHv(b, () => ({ hov: `img/h/tg_${S.tool}_hover.png`, prs: `img/h/tg_${S.tool}_pressed.png`, x: 24, y: 209, w: 54, h: 390 })));
   $$('#tabHits .tab').forEach(b => regHv(b, () => ({ hov: `img/h/pv_${S.tab}_hover.png`, prs: `img/h/pv_${S.tab}_pressed.png`, x: 873, y: 14, w: 246, h: 716 })));
   [['exit', 344, 168], ['leave', 344, 192], ['soon', 400, 332]].forEach(([id, w, h]) => {
     $$(`#modal-${id} .hit`).forEach(b => regHv(b, () => ({ hov: `img/h/modal_${id}_hover.png`, prs: `img/h/modal_${id}_pressed.png`, x: -10, y: -10, w, h })));
@@ -733,7 +734,7 @@
       ...TOOLS.map(t => 'tool_' + t),
       ...['mic', 'mic_off', 'cam', 'cam_off', 'hand'].flatMap(t => ['normal', 'hover'].map(s => `bp_${s}_${t}`))].map(n => `img/p/${n}.png`),
   ];
-  const os_h = ["books_hover.jpg", "books_pressed.jpg", "main_hover.jpg", "main_pressed.jpg", "modal_exit_hover.png", "modal_exit_pressed.png", "modal_leave_hover.png", "modal_leave_pressed.png", "modal_soon_hover.png", "modal_soon_pressed.png", "my_hover.jpg", "my_pressed.jpg", "pdoc_off_off_hover.png", "pdoc_off_off_pressed.png", "pdoc_off_on_hover.png", "pdoc_off_on_pressed.png", "pdoc_on_off_hover.png", "pdoc_on_off_pressed.png", "pdoc_on_on_hover.png", "pdoc_on_on_pressed.png", "profile_hover.jpg", "profile_pressed.jpg", "pv_chat_hover.png", "pv_chat_pressed.png", "pv_note_hover.png", "pv_note_pressed.png", "pv_video_hover.png", "pv_video_pressed.png", "schedule_hover.jpg", "schedule_pressed.jpg", "schedule_w1_hover.jpg", "schedule_w1_pressed.jpg", "schedule_w3_hover.jpg", "schedule_w3_pressed.jpg", "tg_color_hover.png", "tg_cursor_hover.png", "tg_eraser_hover.png", "tg_line_hover.png", "tg_marker_hover.png", "tg_memo_hover.png", "tg_pen_hover.png", "tg_shape_hover.png", "tg_text_hover.png"];
+  const os_h = ["books_hover.jpg", "books_pressed.jpg", "main_hover.jpg", "main_pressed.jpg", "modal_exit_hover.png", "modal_exit_pressed.png", "modal_leave_hover.png", "modal_leave_pressed.png", "modal_soon_hover.png", "modal_soon_pressed.png", "my_hover.jpg", "my_pressed.jpg", "pdoc_off_off_hover.png", "pdoc_off_off_pressed.png", "pdoc_off_on_hover.png", "pdoc_off_on_pressed.png", "pdoc_on_off_hover.png", "pdoc_on_off_pressed.png", "pdoc_on_on_hover.png", "pdoc_on_on_pressed.png", "profile_hover.jpg", "profile_pressed.jpg", "pv_chat_hover.png", "pv_chat_pressed.png", "pv_note_hover.png", "pv_note_pressed.png", "pv_video_hover.png", "pv_video_pressed.png", "schedule_hover.jpg", "schedule_pressed.jpg", "schedule_w1_hover.jpg", "schedule_w1_pressed.jpg", "schedule_w3_hover.jpg", "schedule_w3_pressed.jpg", "tg_color_hover.png", "tg_cursor_hover.png", "tg_eraser_hover.png", "tg_line_hover.png", "tg_marker_hover.png", "tg_memo_hover.png", "tg_pen_hover.png", "tg_shape_hover.png", "tg_text_hover.png", "tg_cursor_pressed.png", "tg_pen_pressed.png", "tg_marker_pressed.png", "tg_eraser_pressed.png", "tg_shape_pressed.png", "tg_line_pressed.png", "tg_text_pressed.png", "tg_memo_pressed.png", "tg_color_pressed.png"];
   os_h.forEach(f => PRE.push('img/h/' + f));
   PRE.forEach(src => { const i = new Image(); i.decoding = 'async'; i.src = src; });
   Object.keys(SCREENS).forEach(buildScreen);
