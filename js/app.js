@@ -314,6 +314,9 @@
   stage.addEventListener('pointerdown', e => { const b = e.target.closest('.hv'); if (b) applyHv(b); }, true);
   const unpress = () => $$('.hit.pressed', stage).forEach(b => b.classList.remove('pressed'));
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => stage.addEventListener(t, unpress));
+  // 클릭으로 상태(선택·AI 켜짐 등)가 바뀌면 마우스가 올라간 채로도 즉시 새 상태 이미지로 교체
+  const refreshHv = () => HV.forEach((fn, el) => { if (el.offsetParent) applyHv(el); });
+  stage.addEventListener('click', () => { refreshHv(); requestAnimationFrame(refreshHv); });
 
   /* ---------- 6. 화상 수업 ---------- */
   const S = { fold: false, ai: 'off', tool: 'pen', tab: 'video', mic: true, cam: true, hand: false, color: '#59CC03' };
@@ -441,26 +444,53 @@
   ];
   let aiIdx = 0, aiTimer = null;
   let aiLeave = null;
+  // 스프라이트 시트(9열, 360px 칸, 24fps)로 투명 배경 캐릭터를 그림
+  const AI_SPR = { on: { src: 'img/ai/on.webp', n: 73 }, listen: { src: 'img/ai/listen.webp', n: 76 } };
+  Object.values(AI_SPR).forEach(c => { c.img = new Image(); c.img.decoding = 'async'; c.img.src = c.src; });
+  const aiCtx = $('#aiCanvas').getContext('2d');
+  let aiRaf = 0;
+  function aiDraw(clip, f) {
+    const c = AI_SPR[clip];
+    aiCtx.clearRect(0, 0, 360, 360);
+    if (c.img.complete && c.img.naturalWidth) aiCtx.drawImage(c.img, (f % 9) * 360, Math.floor(f / 9) * 360, 360, 360, 0, 0, 360, 360);
+  }
+  function aiPlay(clip, loop, onEnd) {
+    cancelAnimationFrame(aiRaf);
+    const c = AI_SPR[clip], t0 = performance.now();
+    const step = now => {
+      const f = Math.floor((now - t0) / 1000 * 24);
+      if (!loop && f >= c.n - 1) { aiDraw(clip, c.n - 1); if (onEnd) onEnd(); return; }
+      aiDraw(clip, f % c.n);
+      aiRaf = requestAnimationFrame(step);
+    };
+    const go = () => { aiRaf = requestAnimationFrame(step); };
+    if (c.img.complete) go(); else c.img.onload = go;
+  }
   function setAI(state) {
+    const prev = S.ai;
     S.ai = state; clearTimeout(aiTimer);
     const box = $('#ai'), bub = $('#aiBubble');
     clearTimeout(aiLeave);
+    const say = html => { bub.innerHTML = '<small>AI 육몬이</small>' + html; bub.style.animation = 'none'; void bub.offsetWidth; bub.style.animation = ''; };
     if (state === 'off') {
-      if (!box.hidden) { box.classList.add('leaving'); aiLeave = setTimeout(() => { box.hidden = true; box.classList.remove('leaving'); }, 320); }
-    } else { box.classList.remove('leaving'); box.hidden = false; }
-    box.classList.toggle('listen', state === 'listen');
-    const vOn = $('#aiOn'), vL = $('#aiListen');
-    if (state === 'off') { vOn.pause(); vL.pause(); }
-    if (state === 'on') {
-      vL.pause(); play(vOn);
-      bub.innerHTML = '<small>AI 육몬이</small>안녕! 궁금한 게 있으면 나를 톡 눌러서 물어봐!';
+      if (!box.hidden) { box.classList.add('leaving'); aiLeave = setTimeout(() => { box.hidden = true; box.classList.remove('leaving'); cancelAnimationFrame(aiRaf); }, 350); }
+    } else if (state === 'on') {
+      // 등장: 페이드인 + 등장 모션 1회 후 멈춤
+      if (prev === 'off' || box.hidden) {
+        box.classList.remove('leaving'); box.hidden = false;
+        const img = $('#aiImg'); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
+        aiDraw('on', 0); aiPlay('on', false);
+        say('안녕! 궁금한 게 있으면 나를 톡 눌러서 물어봐!');
+      }
     } else if (state === 'listen') {
-      vOn.pause(); play(vL);
-      bub.innerHTML = '<small>AI 육몬이</small>듣고 있어요<span class="dots"><i></i><i></i><i></i></span>';
+      // 경청 모션 반복 → 5초 뒤 등장 모션 1회 하며 대답 → 멈춤
+      aiPlay('listen', true);
+      say('듣고 있어요<span class="dots"><i></i><i></i><i></i></span>');
       aiTimer = setTimeout(() => {
-        S.ai = 'on'; box.classList.remove('listen'); vL.pause(); play(vOn);
-        bub.innerHTML = '<small>AI 육몬이</small>' + AI_ANSWERS[aiIdx++ % AI_ANSWERS.length];
-      }, 2600);
+        S.ai = 'on';
+        aiPlay('on', false);
+        say(AI_ANSWERS[aiIdx++ % AI_ANSWERS.length]);
+      }, 5000);
     }
     renderDoc();
   }
@@ -499,7 +529,7 @@
     if (S.ai !== 'off') setAI('on');
     clearInterval(tInt); tInt = setInterval(tick, 1000);
     renderDoc(); renderVideo();
-    window.TeacherInk && TeacherInk.show(page, 2500);
+    window.TeacherInk && TeacherInk.show(page, 4500 + Math.random() * 2000);
   }
   function stopClass() {
     inClass = false;
@@ -591,7 +621,7 @@
     $('#pgN').textContent = `${n + 1} / ${PAGES.length}`;
     $('#pgPrev').disabled = n === 0; $('#pgNext').disabled = n === PAGES.length - 1;
     redraw();
-    if (inClass && window.TeacherInk) TeacherInk.show(n, 1200);
+    if (inClass && window.TeacherInk) TeacherInk.show(n, 3000 + Math.random() * 1500);
   }
   if (window.TeacherInk) TeacherInk.onSay(msg => {
     if (!inClass) return;

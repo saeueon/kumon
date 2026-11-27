@@ -49,7 +49,7 @@
     'M807 418L810.4 418.6L812.9 420.1L814 422.3L813.3 424.5L811 426.2L807.8 427L804.3 426.7L801.5 425.3L800.1 423.2L800.4 421L802.4 419.1L805.5 418.1',
     'M826.5 404L837.5 404', 'M832.5 405L829.6 410L826.5 415', 'M832.5 405L835.6 410L838.5 415', 'M840.5 409L845.5 409', 'M845.5 403L845.6 409.5L845.5 416',
     'M828.5 420L836.6 420L844.5 420L844.6 423.5L844.5 427',
-  ].map(d => ({ t: 'p', d, w: 1.9, quick: true }));
+  ].map((d, i) => ({ t: 'p', d, w: 1.9, quick: true, end: [8, 26].includes(i) ? 'word' : [4, 15, 20].includes(i) ? 'char' : null }));
 
   const SCRIPT = [
     { items: [P(F[0]), P(F[1]), P(F[2]), ...CH],
@@ -146,42 +146,60 @@
     played[n] = true;
     await fontReady();
     if (id !== runId) return;
-    let px = s.items[0].t === 'p' ? 0 : s.items[0].x, py = 0, first = true;
-    for (const it of s.items) {
-      const node = build(it);
-      let sx, sy;
+    let px = 0, py = 0, first = true;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // 고르지 않은 손 속도: 단조 증가를 유지하는 작은 흔들림
+    const wob = (k, ph) => Math.min(1, Math.max(0, k + 0.035 * Math.sin(k * Math.PI * 3 + ph) * Math.sin(k * Math.PI)));
+    const travel = async (sx, sy) => {
+      if (first) { px = sx + 46; py = sy + 34; penAt(px, py); first = false; if (!(await tween(450, k => pen.setAttribute('opacity', k), id))) return false; }
+      const dist = Math.hypot(sx - px, sy - py), ox = px, oy = py, lift = Math.min(18, dist * 0.12);
+      const ok = await tween(Math.min(1100, 320 + dist * rnd(2, 2.8)), k => { const e = ease(k); penAt(ox + (sx - ox) * e, oy + (sy - oy) * e - Math.sin(k * Math.PI) * lift); }, id);
+      px = sx; py = sy; return ok;
+    };
+    // 생각하는 듯 잠깐 멈춤: 펜을 살짝 들고 미세하게 흔들림
+    const think = async ms => {
+      const ox = px, oy = py, dx = rnd(10, 22), dy = rnd(8, 18), ph = rnd(0, 6);
+      const ok = await tween(ms, k => {
+        const up = Math.sin(Math.min(1, k * 3) * Math.PI / 2) * (1 - Math.max(0, k - 0.8) * 5);
+        penAt(ox + dx * up + Math.sin(k * 9 + ph) * 1.5, oy + dy * up + Math.cos(k * 7 + ph) * 1.2);
+      }, id);
+      penAt(ox, oy); return ok;
+    };
+    for (let idx = 0; idx < s.items.length; idx++) {
+      const it = s.items[idx], node = build(it);
       if (it.t === 'p') {
         const len = node.getTotalLength();
         node.style.strokeDasharray = len; node.style.strokeDashoffset = len;
-        const p0 = node.getPointAtLength(0); sx = p0.x; sy = p0.y;
-        // 펜 이동
-        if (first) { penAt(sx + 40, sy + 30); pen.setAttribute('opacity', 1); px = sx + 40; py = sy + 30; first = false; }
-        const dist = Math.hypot(sx - px, sy - py), ox = px, oy = py;
-        if (!(await tween(Math.min(420, 90 + dist * 1.1), k => { const e = ease(k); penAt(ox + (sx - ox) * e, oy + (sy - oy) * e - Math.sin(k * Math.PI) * Math.min(14, dist * 0.1)); }, id))) return;
-        const ms = it.quick ? Math.max(60, len * 7) : Math.max(260, len * 4.2);
+        const p0 = node.getPointAtLength(0);
+        if (!(await travel(p0.x, p0.y))) return;
+        const ms = it.quick ? Math.max(220, len * rnd(24, 34)) : Math.max(900, len * rnd(11, 15));
+        const ph = rnd(0, 6);
         if (!(await tween(ms, k => {
-          const e = it.quick ? k : ease(k);
+          const e = wob(it.quick ? k : ease(k), ph);
           node.style.strokeDashoffset = len * (1 - e);
           const p = node.getPointAtLength(len * e); penAt(p.x, p.y);
         }, id))) return;
         const pe = node.getPointAtLength(len); px = pe.x; py = pe.y;
-        if (!(await wait(it.quick ? 40 : 160, id))) return;
       } else {
-        const { bb, rect } = node;
-        sx = bb.x; sy = bb.y + bb.height * 0.7;
-        if (first) { penAt(sx + 40, sy + 30); pen.setAttribute('opacity', 1); px = sx + 40; py = sy + 30; first = false; }
-        const dist = Math.hypot(sx - px, sy - py), ox = px, oy = py;
-        if (!(await tween(Math.min(420, 90 + dist * 1.1), k => { const e = ease(k); penAt(ox + (sx - ox) * e, oy + (sy - oy) * e - Math.sin(k * Math.PI) * Math.min(14, dist * 0.1)); }, id))) return;
-        const chars = [...it.s].length, ms = 230 * chars;
-        if (!(await tween(ms, k => {
-          const w = (bb.width + 4) * k;
-          rect.setAttribute('width', w);
-          const ck = (k * chars) % 1; // 글자마다 위아래로 움직이는 펜
-          penAt(bb.x + w, bb.y + bb.height * (0.35 + 0.4 * Math.abs(Math.sin(ck * Math.PI * 2))));
-        }, id))) return;
-        px = bb.x + bb.width; py = bb.y + bb.height * 0.6;
-        if (!(await wait(200, id))) return;
+        const { bb, rect } = node, chars = [...it.s].length, cw = (bb.width + 4) / chars;
+        if (!(await travel(bb.x, bb.y + bb.height * 0.6))) return;
+        for (let c = 0; c < chars; c++) {
+          const ph = rnd(0, 6);
+          if (!(await tween(rnd(480, 780), k => {
+            const w = cw * (c + wob(k, ph));
+            rect.setAttribute('width', w);
+            penAt(bb.x + w, bb.y + bb.height * (0.3 + 0.45 * Math.abs(Math.sin(k * Math.PI * 2 + ph))));
+          }, id))) return;
+          px = bb.x + cw * (c + 1); py = bb.y + bb.height * 0.6;
+          if (c < chars - 1 && !(await wait(rnd(60, 200), id))) return;
+        }
       }
+      // 다음 필기까지 쉬는 시간: 획 사이는 짧게, 글자 사이는 조금, 판서 사이는 수 초
+      const last = idx === s.items.length - 1;
+      if (last) break;
+      if (it.quick && !it.end) { if (!(await wait(rnd(120, 280), id))) return; }
+      else if (it.quick && it.end === 'char') { if (!(await wait(rnd(380, 750), id))) return; }
+      else if (!(await think(rnd(1800, 3400)))) return;
     }
     // 펜이 살짝 빠지며 사라짐
     const ox = px, oy = py;
