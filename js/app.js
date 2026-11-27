@@ -578,8 +578,8 @@
     page = n; ops = book[n].ops; redo = book[n].redo; cur = null;
     ops.forEach(o => { if (o.el) $('#objs').appendChild(o.el); });
     const pg = PAGES[n];
-    $('#pages').hidden = !pg;
-    if (pg) { $('#pageL').src = pg[0]; $('#pageR').src = pg[1]; }
+    $('#bookPages').hidden = !pg;
+    if (pg) { $('#bookL').style.backgroundImage = `url(${pg[0]})`; $('#bookR').style.backgroundImage = `url(${pg[1]})`; }
     $('#pgA').textContent = pg ? pg[2] : '6a'; $('#pgB').textContent = pg ? pg[3] : '6b';
     $('#pgN').textContent = `${n + 1} / ${PAGES.length}`;
     $('#pgPrev').disabled = n === 0; $('#pgNext').disabled = n === PAGES.length - 1;
