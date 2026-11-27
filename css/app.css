@@ -239,10 +239,10 @@ img { -webkit-user-drag: none; user-select: none; }
 #rotate span { font-size: 15px; color: #666; }
 
 /* 교재 페이지 넘김 */
-#pages { position: absolute; left: 0; top: 0; pointer-events: none; }
-#pages[hidden] { display: none; }
-#pages img { position: absolute; top: 56px; width: 446px; height: 632px; background: #fff; }
-#pageL { left: 120px; } #pageR { left: 567px; }
+#bookPages { position: absolute; left: 0; top: 0; width: 1133px; height: 744px; pointer-events: none; }
+#bookPages[hidden] { display: none; }
+#bookPages .bk { position: absolute; top: 56px; width: 446px; height: 632px; background: #fff center / 100% 100% no-repeat; }
+#bookL { left: 120px; } #bookR { left: 567px; }
 #pager {
   position: absolute; left: 408px; top: 698px; width: 158px; height: 38px;
   display: flex; align-items: center; justify-content: space-between; padding: 0 3px 0 5px;
@@ -256,7 +256,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .pg-meta { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .pg-meta b { font-weight: 700; }
 .pg-meta i { width: 1px; height: 10px; background: #D9D9D9; }
-.pg-meta span { margin-left: 4px; font-weight: 700; }
+.pg-meta span { margin-left: 4px; font-weight: 700; white-space: nowrap; }
 
 /* 선생님 영상 */
 .tv { position: absolute; overflow: hidden; background: #EBEBEB; pointer-events: none; }
@@ -359,3 +359,5 @@ img { -webkit-user-drag: none; user-select: none; }
 .pf-field.focus .pf-input { border-color: #59CC03; box-shadow: 0 0 0 3px #F6FEEB; }
 .pf-field.error .pf-input { border-color: #EF4444; box-shadow: 0 0 0 3px #FEF2F2; }
 .pf-msg { position: absolute; right: 0; top: -19px; text-align: right; font-size: 11px; line-height: 13px; color: #EF4444; white-space: nowrap; pointer-events: none; }
+
+#stage img { max-width: none; }
