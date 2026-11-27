@@ -35,6 +35,16 @@
     .map(([k, y]) => ({ x: 16, y, w: 191, h: 52, r: 12, go: k }));
   const profileCard = { x: 20, y: 666, w: 176, h: 56, r: 12, go: 'my' };
 
+  // 교재: 우상단 탭(전체·국어·수학·영어)으로 과목별 교재 화면 전환
+  const BOOK_TABS = [['books', 871], ['books_ko', 926], ['books_ma', 981], ['books_en', 1036]];
+  // 수업 교재(완전국어 CII, 전체·국어 탭의 첫 카드)를 뺀 나머지 교재 카드(2열, 257×140, 간격 16)를 누르면 '준비 중' 모달
+  const BOOK_COUNT = { books: 6, books_ko: 3, books_ma: 2, books_en: 1 };
+  const CLASS_BOOK = { books: 0, books_ko: 0 };
+  const booksHot = cur => [...lnb('books'), profileCard,
+    { x: 829, y: 650, w: 239, h: 48, r: 12, go: 'loading' },
+    ...BOOK_TABS.filter(([k]) => k !== cur).map(([k, x]) => ({ x, y: 48, w: 53, h: 32, r: 8, go: k })),
+    ...Array.from({ length: BOOK_COUNT[cur] }, (_, i) => i).filter(i => i !== CLASS_BOOK[cur])
+      .map(i => ({ x: 264 + (i % 2) * 273, y: 112 + Math.floor(i / 2) * 156, w: 257, h: 140, r: 20, modal: 'soon' }))];
   const abs = p => new URL(p, location.href).href;
   const HOVER = {"main": {"hover": [1, 1, 1, 0, 1, 0, 1, 0], "pressed": [1, 1, 1, 0, 1, 0, 1, 0]}, "schedule": {"hover": [1, 1, 1, 0, 1, 1, 1, 1], "pressed": [1, 1, 1, 0, 1, 1, 1, 1]}, "schedule_w1": {"hover": [1, 1, 1, 0, 1, 1, 1], "pressed": [1, 1, 1, 0, 1, 1, 1]}, "schedule_w3": {"hover": [1, 1, 1, 0, 1, 1, 1], "pressed": [1, 1, 1, 0, 1, 1, 1]}, "books": {"hover": [1, 1, 1, 0, 1], "pressed": [1, 1, 1, 0, 1]}, "my": {"hover": [1, 1, 1, 0, 0, 0, 0, 1], "pressed": [1, 1, 1, 0, 0, 0, 0, 1]}, "profile": {"hover": [1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1], "pressed": [1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1]}};
 
@@ -60,8 +70,10 @@
                 { x: 905, y: 50, w: 28, h: 28, r: 14, go: 'schedule' },
                 { x: 1044, y: 44, w: 49, h: 40, r: 10, go: 'schedule' },
                 { x: 648, y: 502, w: 51, h: 32, r: 8, go: 'loading' }] },
-    books:    { img: 'img/books.png', hot: [...lnb('books'), profileCard,
-                { x: 829, y: 650, w: 239, h: 48, r: 12, go: 'loading' }] },
+    books:    { img: 'img/books.png', hot: booksHot('books') },
+    books_ko: { img: 'img/books_ko.png', hot: booksHot('books_ko'), hv: 'books' },
+    books_ma: { img: 'img/books_ma.png', hot: booksHot('books_ma'), hv: 'books' },
+    books_en: { img: 'img/books_en.png', hot: booksHot('books_en'), hv: 'books' },
     my:       { img: 'img/my.png', hot: [...lnb('my'),
                 { x: 646, y: 128, w: 92, h: 32, r: 8, go: 'profile' },
                 { x: 280, y: 556, w: 380, h: 44, r: 10, modal: 'soon' },   // 학부모 리포트
@@ -115,14 +127,14 @@
       sec.appendChild(t);
     }
     if (def.options) buildCharOptions(sec);
-    const hv = HOVER[name];
+    const hvName = def.hv || name, hv = HOVER[hvName];
     if (hv) $$(':scope > .hit', sec).forEach((b, i) => {
       if (!hv.hover[i]) return;
       b.classList.add('hv');
-      b.style.setProperty('--hov', `url(${abs(`img/h/${name}_hover.jpg`)})`);
-      b.style.setProperty('--prs', `url(${abs(`img/h/${name}_pressed.jpg`)})`);
-      b.style.backgroundSize = '1133px 744px';
-      b.style.backgroundPosition = `${-parseFloat(b.style.left)}px ${-parseFloat(b.style.top)}px`;
+      b.style.setProperty('--hov', `url(${abs(`img/h/${hvName}_hover.jpg`)})`);
+      b.style.setProperty('--prs', `url(${abs(`img/h/${hvName}_pressed.jpg`)})`);
+      b.style.setProperty('--bs', '1133px 744px');
+      b.style.setProperty('--bp', `${-parseFloat(b.style.left)}px ${-parseFloat(b.style.top)}px`);
     });
     screensEl.appendChild(sec);
     built[name] = sec;
@@ -131,14 +143,14 @@
 
   // 내 정보 수정: 캐릭터를 고르면 큰 프로필 이미지가 바뀌고, 입력칸은 상태별(기본·포커스·오류) 디자인
   const PROFILE_FIELDS = [
-    { k: 'name', x: 608, y: 167, w: 221, v: '박명지', check: v => v.trim() ? '' : '이름을 입력해 주세요' },
-    { k: 'grade', x: 845, y: 167, w: 221, v: '초등 2학년', select: ['초등 1학년', '초등 2학년', '초등 3학년', '초등 4학년', '초등 5학년', '초등 6학년'] },
-    { k: 'birth', x: 608, y: 247, w: 221, v: '2019.03.14', mode: 'numeric', check: v => /^\d{4}\.\d{2}\.\d{2}$/.test(v.trim()) ? '' : '생년월일을 2019.03.14처럼 입력해 주세요' },
-    { k: 'guardian', x: 608, y: 366, w: 221, v: '김지은', check: v => v.trim() ? '' : '보호자 이름을 입력해 주세요' },
-    { k: 'phone', x: 845, y: 366, w: 221, v: '010-2345-6789', mode: 'tel', check: v => v.replace(/\D/g, '').length >= 10 ? '' : '연락처를 끝까지 입력해 주세요' },
+    { k: 'name', x: 608, y: 167, w: 220.5, v: '박명지', check: v => v.trim() ? '' : '이름을 입력해 주세요' },
+    { k: 'grade', x: 844.5, y: 167, w: 220.5, v: '초등 2학년', select: ['초등 1학년', '초등 2학년', '초등 3학년', '초등 4학년', '초등 5학년', '초등 6학년'] },
+    { k: 'birth', x: 608, y: 247, w: 220.5, v: '2019.03.14', mode: 'numeric', check: v => /^\d{4}\.\d{2}\.\d{2}$/.test(v.trim()) ? '' : '생년월일을 2019.03.14처럼 입력해 주세요' },
+    { k: 'guardian', x: 608, y: 366, w: 220.5, v: '김지은', check: v => v.trim() ? '' : '보호자 이름을 입력해 주세요' },
+    { k: 'phone', x: 844.5, y: 366, w: 220.5, v: '010-2345-6789', mode: 'tel', check: v => v.replace(/\D/g, '').length >= 10 ? '' : '연락처를 끝까지 입력해 주세요' },
     { k: 'email', x: 608, y: 446, w: 457, v: 'myungji.mom@example.com', mode: 'email', check: v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? '' : '이메일 주소를 확인해 주세요' },
-    { k: 'addr', x: 608, y: 526, w: 257, v: '서울시 서대문구 거북골로 34', check: v => v.trim() ? '' : '배송지를 입력해 주세요' },
-    { k: 'addr2', x: 881, y: 526, w: 184, v: '101동 1203호' },
+    { k: 'addr', x: 608, y: 526, w: 257.25, v: '서울시 서대문구 거북골로 34', check: v => v.trim() ? '' : '배송지를 입력해 주세요' },
+    { k: 'addr2', x: 881.5, y: 526, w: 183.75, v: '101동 1203호' },
   ];
   let profileState = null;
   function buildCharOptions(sec) {
@@ -151,9 +163,11 @@
     rows.forEach(y => cols.forEach(x => {
       const lv = ++k;
       const im = document.createElement('img');
-      im.className = 'pf-opt'; im.alt = ''; im.draggable = false;
+      im.className = 'pf-opt'; im.alt = ''; im.draggable = false; im.src = `img/prof/opt${lv}_off.png`;
       Object.assign(im.style, { left: x + 'px', top: y + 'px' });
       sec.appendChild(im);
+      const on = im.cloneNode(); on.classList.add('on'); on.src = `img/prof/opt${lv}_on.png`;
+      sec.appendChild(on); im._on = on;
       const b = document.createElement('button');
       b.className = 'hit'; b.setAttribute('aria-label', `프로필 캐릭터 Lv.${lv}`);
       Object.assign(b.style, { left: x + 'px', top: y + 'px', width: '79px', height: '64px', borderRadius: '14px' });
@@ -164,7 +178,7 @@
     function setChar(lv) {
       sec.dataset.lv = lv;
       av.src = `img/prof/av${lv}.png`;
-      opts.forEach((im, i) => { im.src = `img/prof/opt${i + 1}_${i + 1 === lv ? 'on' : 'off'}.png`; });
+      opts.forEach((im, i) => { im._on.classList.toggle('sel', i + 1 === lv); });
     }
     // 입력칸
     const inputs = PROFILE_FIELDS.map(f => {
@@ -270,6 +284,8 @@
   function openModal(id) {
     $('#dim').hidden = false;
     $$('.modal').forEach(m => m.hidden = m.id !== 'modal-' + id);
+    // 모달 모션은 열 때마다 처음부터 재생
+    const m = $('#modal-' + id); m.classList.remove('play'); void m.offsetWidth; m.classList.add('play');
   }
   function closeModal() {
     $('#dim').hidden = true;
@@ -307,8 +323,8 @@
     const o = fn(); if (!o) return;
     el.style.setProperty('--hov', `url(${abs(o.hov)})`);
     el.style.setProperty('--prs', `url(${abs(o.prs || o.hov)})`);
-    el.style.backgroundSize = `${o.w}px ${o.h}px`;
-    el.style.backgroundPosition = `${o.x - el.offsetLeft}px ${o.y - el.offsetTop}px`;
+    el.style.setProperty('--bs', `${o.w}px ${o.h}px`);
+    el.style.setProperty('--bp', `${o.x - el.offsetLeft}px ${o.y - el.offsetTop}px`);
   }
   stage.addEventListener('pointerover', e => { const b = e.target.closest('.hv'); if (b) applyHv(b); });
   stage.addEventListener('pointerdown', e => { const b = e.target.closest('.hv'); if (b) applyHv(b); }, true);
@@ -402,8 +418,19 @@
     const tp = kind === 'mic' ? (S.mic ? 'mic' : 'mic_off') : (S.cam ? 'cam' : 'cam_off');
     return `img/p/bp_${st}_${tp}.png`;
   }
+  // 상태 이미지를 0.2초 크로스페이드로 교체 (새 이미지를 위에 겹쳐 서서히 보이게)
+  function fadeSrc(box, src) {
+    let imgs = $$('img', box);
+    if (imgs.length < 2) { const c = imgs[0].cloneNode(); c.style.opacity = '0'; box.appendChild(c); imgs = $$('img', box); }
+    const cur = +(box.dataset.cur || 0), top = imgs[cur], next = imgs[1 - cur];
+    if (top.getAttribute('src') === src) return;
+    clearTimeout(box._ft);
+    next.src = src; next.style.zIndex = 2; top.style.zIndex = 1;
+    next.style.opacity = '1'; box.dataset.cur = 1 - cur;
+    box._ft = setTimeout(() => { top.style.transition = 'none'; top.style.opacity = '0'; void top.offsetWidth; top.style.transition = ''; }, 200);
+  }
   function paintControls() {
-    $$('#controls .ctl').forEach(b => { $('img', b).src = ctlImg(b.dataset.ctl, pressedCtl.has(b.dataset.ctl)); });
+    $$('#controls .ctl').forEach(b => fadeSrc(b, ctlImg(b.dataset.ctl, pressedCtl.has(b.dataset.ctl))));
   }
   $$('#controls .ctl').forEach(b => {
     const k = b.dataset.ctl;
@@ -454,13 +481,14 @@
     aiCtx.clearRect(0, 0, 360, 360);
     if (c.img.complete && c.img.naturalWidth) aiCtx.drawImage(c.img, (f % 9) * 360, Math.floor(f / 9) * 360, 360, 360, 0, 0, 360, 360);
   }
-  function aiPlay(clip, loop, onEnd) {
+  // loop: 끝까지 한 번 재생한 뒤 loopFrom 프레임부터 반복 (경청은 줌인이 끝난 구간만 반복해 크기가 튀지 않게)
+  function aiPlay(clip, loop, onEnd, loopFrom = 0) {
     cancelAnimationFrame(aiRaf);
     const c = AI_SPR[clip], t0 = performance.now();
     const step = now => {
       const f = Math.floor((now - t0) / 1000 * 24);
       if (!loop && f >= c.n - 1) { aiDraw(clip, c.n - 1); if (onEnd) onEnd(); return; }
-      aiDraw(clip, f % c.n);
+      aiDraw(clip, f < c.n ? f : loopFrom + (f - c.n) % (c.n - loopFrom));
       aiRaf = requestAnimationFrame(step);
     };
     const go = () => { aiRaf = requestAnimationFrame(step); };
@@ -484,10 +512,13 @@
       }
     } else if (state === 'listen') {
       // 경청 모션 반복 → 5초 뒤 등장 모션 1회 하며 대답 → 멈춤
-      aiPlay('listen', true);
+      aiPlay('listen', true, null, 48);
       say('듣고 있어요<span class="dots"><i></i><i></i><i></i></span>');
       aiTimer = setTimeout(() => {
         S.ai = 'on';
+        // 다가온 크기에서 원래 크기로 부드럽게 돌아가며 대답
+        const cv = $('#aiCanvas');
+        cv.classList.remove('back'); void cv.offsetWidth; cv.classList.add('back');
         aiPlay('on', false);
         say(AI_ANSWERS[aiIdx++ % AI_ANSWERS.length]);
       }, 5000);
@@ -750,8 +781,8 @@
   ['#btnFold', '#btnAI', '#btnUndo', '#btnRedo'].forEach(s => regHv($(s), pdocHv()));
   $$('#toolHits .hit').forEach(b => regHv(b, () => ({ hov: `img/h/tg_${S.tool}_hover.png`, prs: `img/h/tg_${S.tool}_pressed.png`, x: 24, y: 209, w: 54, h: 390 })));
   $$('#tabHits .tab').forEach(b => regHv(b, () => ({ hov: `img/h/pv_${S.tab}_hover.png`, prs: `img/h/pv_${S.tab}_pressed.png`, x: 873, y: 14, w: 246, h: 716 })));
-  [['exit', 344, 168], ['leave', 344, 192], ['soon', 400, 332]].forEach(([id, w, h]) => {
-    $$(`#modal-${id} .hit`).forEach(b => regHv(b, () => ({ hov: `img/h/modal_${id}_hover.png`, prs: `img/h/modal_${id}_pressed.png`, x: -10, y: -10, w, h })));
+  [['exit', 344, 168, -10], ['leave', 440, 252, -40], ['soon', 400, 332, -10]].forEach(([id, w, h, o]) => {
+    $$(`#modal-${id} .hit`).forEach(b => regHv(b, () => ({ hov: `img/h/modal_${id}_hover.png`, prs: `img/h/modal_${id}_pressed.png`, x: o, y: o, w, h })));
   });
 
   /* ---------- 10. 시작 ---------- */
