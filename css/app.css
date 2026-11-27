@@ -122,23 +122,18 @@ img { -webkit-user-drag: none; user-select: none; }
 /* AI 캐릭터 */
 #ai { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; }
 #ai[hidden] { display: none; }
-/* 캐릭터: 화이트보드 우하단에서 튀어나오듯 등장 */
+/* 캐릭터: 화이트보드 우하단에서 페이드인 (투명 배경 스프라이트) */
 #aiImg {
   position: absolute; left: 676px; top: 520px; width: 180px; height: 180px;
-  cursor: pointer; pointer-events: auto; transform-origin: 100% 100%;
-  animation: aiPop .6s cubic-bezier(.2,.9,.25,1.25) both;
+  cursor: pointer; pointer-events: auto;
+  animation: aiIn .7s cubic-bezier(.2,.8,.2,1) both;
 }
-#aiImg video { position: absolute; inset: 0; width: 180px; height: 180px; display: block; mix-blend-mode: multiply; pointer-events: none; background: #fff; transition: opacity .15s; filter: brightness(1.05) contrast(1.08); }
-#aiImg .v-listen { opacity: 0; }
-#ai.listen .v-listen { opacity: 1; }
-#ai.listen .v-on { opacity: 0; }
-@keyframes aiPop {
-  0% { opacity: 0; transform: translate(120px, 140px) scale(.4) rotate(12deg); }
-  60% { opacity: 1; transform: translate(-6px, -8px) scale(1.04) rotate(-2deg); }
-  100% { opacity: 1; transform: none; }
-}
-#ai.leaving #aiImg { animation: aiOut .32s ease-in both; }
+#aiCanvas { display: block; width: 180px; height: 180px; pointer-events: none; }
+@keyframes aiIn { from { opacity: 0; transform: translate(40px, 40px); } to { opacity: 1; transform: none; } }
+#ai.leaving #aiImg { animation: aiOut .35s ease-in both; }
 #ai.leaving #aiBubble { opacity: 0; transition: opacity .15s; }
+@keyframes aiOut { to { opacity: 0; transform: translate(40px, 40px); } }
+#aiBubble { opacity: 0; transition: opacity .15s; }
 @keyframes aiOut { to { opacity: 0; transform: translate(120px, 140px) scale(.4) rotate(12deg); } }
 #aiBubble {
   position: absolute; left: 470px; top: 492px;
