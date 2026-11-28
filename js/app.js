@@ -344,8 +344,14 @@
     const b = document.createElement('button');
     b.className = 'hit'; b.style.top = (218 + 42 * i) + 'px'; b.dataset.tool = t;
     b.setAttribute('aria-label', t);
-    b.addEventListener('click', () => selectTool(t));
+    // 선택 직후엔 마우스가 올라가 있어도 selected-hover를 숨김 → 툴바를 벗어났다 다시 들어올 때만 표시
+    b.addEventListener('click', () => { selectTool(t); b.classList.add('nohv'); });
     $('#toolHits').appendChild(b);
+  });
+  document.addEventListener('pointermove', e => {
+    const held = $$('#toolHits .nohv'); if (!held.length) return;
+    const r = $('#toolsImg').getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) held.forEach(b => b.classList.remove('nohv'));
   });
   // 색상 팔레트
   const COLORS = ['#59CC03', '#171717', '#EF4444', '#3B82F6', '#F97316', '#A855F7'];
@@ -370,6 +376,7 @@
 
   function renderDoc() {
     pdoc.classList.toggle('fold', S.fold);
+    $('#ai').classList.toggle('fold', S.fold);
     $('#pdocImg').src = `img/p/pdoc_${S.fold ? 'on' : 'off'}_${S.ai === 'off' ? 'off' : 'on'}.png`;
     $('#toolsImg').src = `img/p/tool_${S.tool}.png`;
     $$('#toolHits .hit').forEach(applyHv); // 선택이 바뀌면 hover 상태 이미지도 즉시 갱신
@@ -499,7 +506,7 @@
     S.ai = state; clearTimeout(aiTimer);
     const box = $('#ai'), bub = $('#aiBubble');
     clearTimeout(aiLeave);
-    const say = html => { bub.innerHTML = '<small>AI 육몬이</small>' + html; bub.style.animation = 'none'; void bub.offsetWidth; bub.style.animation = ''; };
+    const say = (html, fit) => { bub.classList.toggle('fit', !!fit); bub.innerHTML = '<small>AI 육몬이</small>' + html; bub.style.animation = 'none'; void bub.offsetWidth; bub.style.animation = ''; };
     if (state === 'off') {
       if (!box.hidden) { box.classList.add('leaving'); aiLeave = setTimeout(() => { box.hidden = true; box.classList.remove('leaving'); cancelAnimationFrame(aiRaf); }, 350); }
     } else if (state === 'on') {
@@ -508,12 +515,12 @@
         box.classList.remove('leaving'); box.hidden = false;
         const img = $('#aiImg'); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
         aiDraw('on', 0); aiPlay('on', false);
-        say('안녕! 궁금한 게 있으면 나를 톡 눌러서 물어봐!');
+        say('안녕, 나한테 뭐든지 물어봐!');
       }
     } else if (state === 'listen') {
       // 경청 모션 반복 → 5초 뒤 등장 모션 1회 하며 대답 → 멈춤
       aiPlay('listen', true, null, 48);
-      say('듣고 있어요<span class="dots"><i></i><i></i><i></i></span>');
+      say('듣고 있어요<span class="dots"><i></i><i></i><i></i></span>', true); // 말 길이에 맞춰 폭 축소
       aiTimer = setTimeout(() => {
         S.ai = 'on';
         // 다가온 크기에서 원래 크기로 부드럽게 돌아가며 대답
