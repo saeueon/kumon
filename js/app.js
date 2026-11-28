@@ -337,6 +337,11 @@
   /* ---------- 6. 화상 수업 ---------- */
   const S = { fold: false, ai: 'off', tool: 'pen', tab: 'video', mic: true, cam: true, hand: false, color: '#59CC03' };
   const pdoc = $('#pdoc'), pvid = $('#pvid');
+  const chatTab = $('#tabHits [data-tab="chat"]');
+  function setChatUnread(unread) {
+    chatTab.classList.toggle('has-unread', unread);
+    chatTab.setAttribute('aria-label', unread ? '읽지 않은 채팅' : '채팅');
+  }
   const TOOLS = ['cursor', 'pen', 'marker', 'eraser', 'shape', 'line', 'text', 'memo', 'color'];
 
   // 툴 터치 영역
@@ -389,6 +394,7 @@
     pvid.classList.toggle('fold', S.fold);
     pvid.classList.remove('t-video', 't-chat', 't-note');
     pvid.classList.add('t-' + S.tab);
+    if (S.tab === 'chat' && !S.fold) setChatUnread(false);
     $('#pvImg').src = `img/p/${S.fold ? 'pvf' : 'pv'}_${S.tab}.png`;
     const tile = $('#tile');
     tile.hidden = S.fold || S.tab !== 'video';
@@ -457,7 +463,9 @@
 
   $('#btnFold').addEventListener('click', () => { S.fold = !S.fold; renderDoc(); renderVideo(); });
   $$('#tabHits .tab').forEach(b => b.addEventListener('click', () => {
-    S.tab = b.dataset.tab; renderVideo();
+    S.tab = b.dataset.tab;
+    if (S.tab === 'chat') setChatUnread(false);
+    renderVideo();
     if (S.tab === 'chat') scrollChat();
   }));
 
@@ -583,6 +591,7 @@
     window.TeacherInk && TeacherInk.reset();
     clearInk();
     resetChat();
+    setChatUnread(false);
     renderDoc(); renderVideo();
   }
 
@@ -617,7 +626,11 @@
     $('#chatInput').value = ''; $('#chatSend').disabled = true;
   }
   function scrollChat() { const l = $('#chatList'); requestAnimationFrame(() => { l.scrollTop = l.scrollHeight; }); }
-  function append(m) { $('#chatList').insertAdjacentHTML('beforeend', chatHTML(m, true)); scrollChat(); }
+  function append(m) {
+    $('#chatList').insertAdjacentHTML('beforeend', chatHTML(m, true));
+    if (m.who === 't' && !m.msgs.includes('…')) setChatUnread(S.tab !== 'chat' || S.fold);
+    scrollChat();
+  }
 
   const input = $('#chatInput');
   input.addEventListener('input', () => { $('#chatSend').disabled = !input.value.trim(); bump(); });
@@ -664,7 +677,7 @@
   if (window.TeacherInk) TeacherInk.onSay(msg => {
     if (!inClass) return;
     append({ who: 't', msgs: [msg], time: now() });
-    if (S.tab !== 'chat') toast('김구몬 선생님이 메시지를 보냈어요');
+    if (S.tab !== 'chat' || S.fold) toast('김구몬 선생님이 메시지를 보냈어요');
   });
   $('#pgPrev').addEventListener('click', () => setPage(page - 1));
   $('#pgNext').addEventListener('click', () => setPage(page + 1));

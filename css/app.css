@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Gaegu";
-  src: url("../fonts/gaegu-sub.woff2") format("woff2");
+  src: url("../fonts/gaegu-full.ttf") format("truetype");
   font-weight: 700; font-display: block;
 }
 @font-face {
@@ -15,6 +15,7 @@
   --green: #59CC03;      /* green(primary)/500 */
   --green-600: #49AC02;
   --green-50: #F6FEEB;
+  --red: #EF4444;
   --gray-50: #F9F9F9;
   --gray-200: #EBEBEB;
   --gray-500: #808080;
@@ -168,6 +169,8 @@ img { -webkit-user-drag: none; user-select: none; }
 #tabHits .tab:nth-child(1) { left: 897px; }
 #tabHits .tab:nth-child(2) { left: 963px; }
 #tabHits .tab:nth-child(3) { left: 1030px; }
+#tabHits .tab .chat-unread-dot { display: none; position: absolute; top: 2px; right: 8px; z-index: 1; width: 5px; height: 5px; border-radius: 50%; background: var(--red); pointer-events: none; }
+#tabHits .tab.has-unread .chat-unread-dot { display: block; }
 #noteHits .hit { left: 896px; width: 200px; border-radius: 12px; }
 #chip { position: absolute; left: 886px; top: 354px; width: 220px; pointer-events: none; }
 #controls .ctl { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
@@ -393,8 +396,8 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 @media (hover: hover) { .pf-field:not(.focus):not(.error) .pf-input:hover { border-color: #D6D6D6; } }
 .pf-field.focus .pf-input { border-color: #59CC03; box-shadow: 0 0 0 3px #F6FEEB; }
-.pf-field.error .pf-input { border-color: #EF4444; box-shadow: 0 0 0 3px #FEF2F2; }
-.pf-msg { position: absolute; right: 0; top: -19px; text-align: right; font-size: 11px; line-height: 13px; color: #EF4444; white-space: nowrap; pointer-events: none; }
+.pf-field.error .pf-input { border-color: var(--red); box-shadow: 0 0 0 3px #FEF2F2; }
+.pf-msg { position: absolute; right: 0; top: -19px; text-align: right; font-size: 11px; line-height: 13px; color: var(--red); white-space: nowrap; pointer-events: none; }
 
 #stage img { max-width: none; }
 
