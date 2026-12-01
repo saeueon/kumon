@@ -42,6 +42,10 @@ img { -webkit-user-drag: none; user-select: none; }
 
 /* 고정 캔버스: Figma 프레임 1133×744를 그대로 두고 통째로 확대·축소 */
 #viewport { position: fixed; inset: 0; overflow: hidden; }
+.band { position: absolute; left: 0; top: 0; width: 0; height: 0; background: var(--letterbox); pointer-events: none; }
+.band::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); opacity: 0; transition: opacity .2s ease; }
+#viewport.dimmed .band { pointer-events: auto; }
+#viewport.dimmed .band::after { opacity: 1; }
 #stage {
   position: absolute; left: 0; top: 0;
   width: 1133px; height: 744px;
