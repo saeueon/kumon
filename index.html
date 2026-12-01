@@ -17,6 +17,8 @@
 </head>
 <body>
 <div id="viewport">
+  <!-- 화면 비율이 달라 남는 영역: 현재 화면의 가장자리 색을 이어 붙여 꽉 차 보이게 -->
+  <div class="band" id="bandL"></div><div class="band" id="bandR"></div><div class="band" id="bandT"></div><div class="band" id="bandB"></div>
   <div id="stage" aria-live="polite">
     <!-- 정적 화면: JS가 채움 -->
     <div id="screens"></div>
