@@ -472,7 +472,7 @@
     const live = camLive() && S.cam;
     $('#myCam').hidden = tile.hidden || !live;
     tile.style.visibility = live ? 'hidden' : '';
-    $('#myMic').classList.toggle('off', !S.mic);
+    $('#myMic img').src = `img/p/tag_mic_${S.mic ? 'on' : 'off'}.png`;
     tile.src = `img/p/tile_${S.cam ? 'on' : 'off'}_${S.mic ? 'on' : 'off'}.png`;
     $('#tabHits').hidden = S.fold;
     $('#noteHits').hidden = S.fold || S.tab !== 'note';
@@ -881,7 +881,7 @@
   const PRE = [
     ...Object.values(SCREENS).map(s => s.img), 'img/board.png', 'img/book/9a.jpg', 'img/book/9b.jpg', 'img/book/82a.jpg', 'img/book/82b.jpg',
     ...['pdoc_off_off', 'pdoc_off_on', 'pdoc_on_off', 'pdoc_on_on', 'pv_video', 'pv_chat', 'pv_note', 'pvf_video', 'pvf_chat', 'pvf_note',
-      'tile_on_on', 'tile_on_off', 'tile_off_on', 'tile_off_off', 'chip_hand', 'modal_exit', 'modal_leave', 'modal_soon', 'ai_on', 'ai_listen',
+      'tile_on_on', 'tile_on_off', 'tile_off_on', 'tile_off_off', 'tag_mic_on', 'tag_mic_off', 'chip_hand', 'modal_exit', 'modal_leave', 'modal_soon', 'ai_on', 'ai_listen',
       'bred_normal', 'bred_hover', 'bp_selected_hand',
       ...TOOLS.map(t => 'tool_' + t),
       ...['mic', 'mic_off', 'cam', 'cam_off', 'hand'].flatMap(t => ['normal', 'hover'].map(s => `bp_${s}_${t}`))].map(n => `img/p/${n}.png`),
