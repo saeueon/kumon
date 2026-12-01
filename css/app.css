@@ -371,10 +371,9 @@ img { -webkit-user-drag: none; user-select: none; }
 #myCam { position: absolute; left: 896px; top: 240px; width: 200px; height: 112px; border-radius: 8px; overflow: hidden; background: #EBEBEB; box-shadow: inset 0 0 0 1px #000; pointer-events: none; }
 #myCam[hidden] { display: none; }
 #myCam video { position: absolute; inset: 1px; width: 198px; height: 110px; border-radius: 7px; object-fit: cover; transform: scaleX(-1); }
-#myCam .tv-name { z-index: 1; }
-#myMic .slash { display: none; }
-#myMic.off { stroke: #fff; }
-#myMic.off .slash { display: block; }
+/* 이름표: 캠 꺼짐 이미지(tile_off_*)와 같은 자리·크기 — Figma에서 뽑은 글자/아이콘을 그대로 사용 */
+#myCam .my-tag { position: absolute; z-index: 1; left: 8px; top: 83px; width: 58px; height: 21px; border-radius: 4px; background: rgba(0,0,0,.4); overflow: hidden; }
+#myCam .my-tag img { position: absolute; left: 0; top: 0; width: 58px; height: 21px; display: block; }
 
 /* 색상 도구 아이콘: 고른 색 표시 */
 #toolSwatch { position: absolute; left: 41px; top: 562px; width: 20px; height: 20px; border-radius: 5px; pointer-events: none; background: var(--green); }
