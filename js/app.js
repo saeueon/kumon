@@ -12,17 +12,85 @@
 
   /* ---------- 1. 스케일링 ---------- */
   let scale = 1;
+  const viewportEl = $('#viewport');
+
+  /* 남는 영역 채우기: 화면 이미지의 맨 가장자리 한 줄을 읽어 바깥으로 이어 붙임
+     (이미지를 늘리거나 자르지 않으므로 글자·캐릭터 비율은 그대로) */
+  const bands = { L: $('#bandL'), R: $('#bandR'), T: $('#bandT'), B: $('#bandB') };
+  const edgeCache = {};
+  let edgeSrc = '';
+  function runsToBg(data, n, step, dir) {
+    const runs = [];
+    for (let i = 0; i < n; i++) {
+      const o = i * step, c = `rgb(${data[o]},${data[o + 1]},${data[o + 2]})`;
+      const last = runs[runs.length - 1];
+      if (last && last.c === c) last.e = i + 1; else runs.push({ c, s: i, e: i + 1 });
+    }
+    if (runs.length === 1) return runs[0].c;
+    if (runs.length > 16) { const m = runs.reduce((a, b) => (b.e - b.s > a.e - a.s ? b : a)); return m.c; }
+    return `linear-gradient(${dir}, ${runs.map(r => `${r.c} ${(r.s / n * 100).toFixed(3)}% ${(r.e / n * 100).toFixed(3)}%`).join(', ')})`;
+  }
+  function sampleEdges(src) {
+    if (edgeCache[src]) return Promise.resolve(edgeCache[src]);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const w = im.naturalWidth, h = im.naturalHeight;
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+          edgeCache[src] = {
+            L: runsToBg(cx.getImageData(0, 0, 1, h).data, h, 4, 'to bottom'),
+            R: runsToBg(cx.getImageData(w - 1, 0, 1, h).data, h, 4, 'to bottom'),
+            T: runsToBg(cx.getImageData(0, 0, w, 1).data, w, 4, 'to right'),
+            B: runsToBg(cx.getImageData(0, h - 1, w, 1).data, w, 4, 'to right'),
+          };
+        } catch (_) { edgeCache[src] = null; }
+        res(edgeCache[src]);
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  function paintBands(src) {
+    edgeSrc = src;
+    sampleEdges(src).then(e => {
+      if (edgeSrc !== src) return;
+      for (const k in bands) bands[k].style.background = e ? e[k] : '';
+    });
+  }
+  function placeBands(vw, vh, x, y, sw, sh) {
+    const o = 2; // 반올림 틈이 안 보이도록 무대 뒤로 살짝 겹침
+    const set = (el, l, t, w, h) => Object.assign(el.style, { left: l + 'px', top: t + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
+    set(bands.L, 0, y, x + o, sh);
+    set(bands.R, x + sw - o, y, vw - x - sw + o, sh);
+    set(bands.T, x, 0, sw, y + o);
+    set(bands.B, x, y + sh - o, sw, vh - y - sh + o);
+  }
+  Object.values(bands).forEach(b => b.addEventListener('click', () => { if (!$('#dim').hidden) closeModal(); }));
+  // iOS(사파리·크롬) innerWidth/Height는 회전·툴바 변화 직후 예전 값을 줄 때가 있어
+  // 실제 화면을 덮는 #viewport 박스 크기를 기준으로 계산
+  function viewSize() {
+    const r = viewportEl.getBoundingClientRect();
+    return { vw: r.width || window.innerWidth, vh: r.height || window.innerHeight };
+  }
   function fit() {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const { vw, vh } = viewSize();
     scale = Math.min(vw / W, vh / H);
     const x = Math.round((vw - W * scale) / 2), y = Math.round((vh - H * scale) / 2);
     stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    placeBands(vw, vh, x, y, W * scale, H * scale);
     $('#rotate').hidden = !(vh > vw * 1.05 && Math.min(vw, vh) < 1100);
     resizeInk();
     layoutHome();
   }
-  window.addEventListener('resize', fit);
-  window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+  let fitRaf = 0;
+  const refit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); };
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', () => { refit(); setTimeout(fit, 250); setTimeout(fit, 700); });
+  window.addEventListener('pageshow', refit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(viewportEl);
   // 핀치·더블탭 확대, 길게 누르기 메뉴 방지
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
   document.addEventListener('contextmenu', e => e.preventDefault());
@@ -236,7 +304,7 @@
   }));
   hsDock.innerHTML = ['messages', 'safari', 'music', 'calendar'].map(n => `<img src="img/home/${n}.png" alt="" draggable="false">`).join('');
   function layoutHome() {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const { vw, vh } = viewSize();
     const k = Math.max(0.7, Math.min(1.8, Math.min(vw / W, vh / H)));
     homeEl.style.setProperty('--k', k);
     // 구몬학습 아이콘 1개: 가로 가운데, Figma와 같은 높이 비율
@@ -277,18 +345,21 @@
     }
     current = name;
     homeEl.hidden = name !== 'app';
+    paintBands(name === 'video' ? 'img/board.png' : SCREENS[name].img);
   }
 
   /* ---------- 4. 모달 · 토스트 ---------- */
   let pendingNav = null;
   function openModal(id) {
     $('#dim').hidden = false;
+    viewportEl.classList.add('dimmed');
     $$('.modal').forEach(m => m.hidden = m.id !== 'modal-' + id);
     // 모달 모션은 열 때마다 처음부터 재생
     const m = $('#modal-' + id); m.classList.remove('play'); void m.offsetWidth; m.classList.add('play');
   }
   function closeModal() {
     $('#dim').hidden = true;
+    viewportEl.classList.remove('dimmed');
     $$('.modal').forEach(m => m.hidden = true);
   }
   $('#dim').addEventListener('click', closeModal);
