@@ -478,6 +478,8 @@
     $$('#toolHits .hit').forEach(applyHv); // 선택이 바뀌면 hover 상태 이미지도 즉시 갱신
     const sw = $('#toolSwatch'); sw.style.background = S.color; sw.classList.toggle('sel', S.tool === 'color');
     $('#ink').classList.toggle('cursor', S.tool === 'cursor' || S.tool === 'color');
+    // 그리는 도구일 땐 텍스트·메모가 터치를 가로채지 않게 → 메모 위에서도 그리기·지우개 문지르기 가능
+    $('#objs').classList.toggle('pass', ['pen', 'marker', 'eraser', 'shape', 'line'].includes(S.tool));
     if (S.fold) $('#palette').hidden = true;
   }
 
