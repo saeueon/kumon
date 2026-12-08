@@ -88,6 +88,13 @@ img { -webkit-user-drag: none; user-select: none; }
 #ink.cursor { pointer-events: none; }
 #objs { position: absolute; inset: 0; pointer-events: none; }
 #objs > * { pointer-events: auto; }
+/* 판서 요소 선택 (선택 도구) */
+.sel-box { position: absolute; border: 1.5px dashed #59CC03; border-radius: 8px; pointer-events: none; }
+.sel-box[hidden] { display: none; }
+.sel-del { position: absolute; right: -14px; top: -14px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: #171717; box-shadow: 0 2px 6px rgba(0,0,0,.18); pointer-events: auto; cursor: pointer; display: grid; place-items: center; transition: transform .15s ease; }
+.sel-del:active { transform: scale(.92); }
+.sel-del svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+.logo-hit { cursor: pointer; }
 .ink-text {
   position: absolute; min-width: 40px; padding: 2px 4px;
   font: 700 20px/1.3 "Pretendard", sans-serif; letter-spacing: -0.02em;
