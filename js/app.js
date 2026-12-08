@@ -291,7 +291,7 @@
     const segs = SEG.map(([k, len, label], i) => {
       const inp = document.createElement('input');
       inp.className = 'pf-seg pf-seg-' + k; inp.type = 'text';
-      inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; inp.maxLength = len;
+      inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; inp._len = len;
       inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', label);
       inp.placeholder = k === 'y' ? 'YYYY' : k === 'm' ? 'MM' : 'DD';
       box.appendChild(inp);
@@ -302,19 +302,32 @@
     const selectAll = inp => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} }, 0);
     const pad = inp => { if (inp !== Y && inp.value.length === 1 && inp.value !== '0') inp.value = '0' + inp.value; };
     const next = i => { if (segs[i + 1]) { segs[i + 1].focus(); selectAll(segs[i + 1]); } else segs[i].blur(); };
+    // 칸을 새로 고르면 첫 입력이 그 칸 전체를 덮어씀(선택 표시 타이밍과 상관없이 빠르게 쳐도 동작)
     segs.forEach((inp, i) => {
-      inp.addEventListener('focus', () => selectAll(inp));
-      inp.addEventListener('pointerup', e => { e.preventDefault(); selectAll(inp); });
-      inp.addEventListener('blur', () => pad(inp));
+      inp.addEventListener('focus', () => { inp._fresh = true; selectAll(inp); });
+      inp.addEventListener('pointerup', e => { e.preventDefault(); inp._fresh = true; selectAll(inp); });
+      inp.addEventListener('blur', () => { inp._fresh = false; pad(inp); });
+      inp.addEventListener('beforeinput', e => {
+        if (e.inputType && e.inputType.startsWith('insert')) {
+          e.preventDefault();
+          const dg = (e.data || '').replace(/\D/g, ''); if (!dg) return;
+          inp.value = ((inp._fresh ? '' : inp.value) + dg).slice(0, inp._len); inp._fresh = false;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (e.inputType === 'deleteContentBackward') {
+          e.preventDefault();
+          if (!inp.value && i > 0) { segs[i - 1].focus(); return; }
+          inp.value = inp._fresh ? '' : inp.value.slice(0, -1); inp._fresh = false;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
       inp.addEventListener('input', () => {
-        inp.value = inp.value.replace(/\D/g, '').slice(0, inp.maxLength);
+        inp.value = inp.value.replace(/\D/g, '').slice(0, inp._len);
         const v = inp.value;
-        const done = v.length === inp.maxLength || (inp === M && v.length === 1 && +v > 1) || (inp === D && v.length === 1 && +v > 3);
+        const done = v.length === inp._len || (inp === M && v.length === 1 && +v > 1) || (inp === D && v.length === 1 && +v > 3);
         if (done) { pad(inp); next(i); }
       });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-        else if (e.key === 'Backspace' && !inp.value && i > 0) { e.preventDefault(); segs[i - 1].focus(); selectAll(segs[i - 1]); }
         else if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length && i < 2) { e.preventDefault(); next(i); }
         else if (e.key === 'ArrowLeft' && inp.selectionStart === 0 && i > 0) { e.preventDefault(); segs[i - 1].focus(); selectAll(segs[i - 1]); }
       });
