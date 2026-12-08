@@ -81,7 +81,13 @@
     const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
     const full = w > h ? a : b;                           // 가로면 짧은 변, 세로면 긴 변
     const ok = full >= h && full - h <= 120 && Math.abs((w > h ? b : a) - w) <= 2;  // 전체 화면 앱일 때만(분할 화면 제외)
+    // 키보드가 올라와 있으면 iPad가 높이를 키보드만큼 줄여 알려줌 → 이때는 높이를 바꾸지 않음(빈 공간 방지)
+    if (editing() && root.style.getPropertyValue('--app-h')) return;
     root.style.setProperty('--app-h', (ok ? full : h) + 'px');
+  }
+  function editing() {
+    const a = document.activeElement;
+    return !!a && (a.isContentEditable || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
   }
   function viewSize() {
     fixAppHeight();
@@ -98,6 +104,28 @@
     resizeInk();
     layoutHome();
   }
+  /* 키보드: iPad가 화면 전체를 키보드 높이만큼 끌어올리는 것을 되돌려 앱은 제자리에 두고,
+     입력칸이 키보드에 가려질 때만 가려지는 만큼만 올림(네이티브 앱처럼) */
+  let kbRaf = 0;
+  function syncKeyboard() {
+    const vv = window.visualViewport; if (!vv) return;
+    const shift = vv.offsetTop;
+    let lift = 0;
+    const a = document.activeElement;
+    if (editing() && a && viewportEl.contains(a)) {
+      const cur = parseFloat(viewportEl.dataset.ty || '0');
+      const r = a.getBoundingClientRect();
+      const bottom = r.bottom - cur;                       // 이동 전 위치 기준
+      lift = Math.max(0, bottom + 16 - vv.height);
+    }
+    const ty = Math.round(shift - lift);
+    viewportEl.dataset.ty = ty;
+    viewportEl.style.transform = ty ? `translateY(${ty}px)` : '';
+  }
+  const kb = () => { cancelAnimationFrame(kbRaf); kbRaf = requestAnimationFrame(syncKeyboard); };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
+  document.addEventListener('focusin', () => { kb(); setTimeout(kb, 300); });
+  document.addEventListener('focusout', () => setTimeout(kb, 60));
   let fitRaf = 0;
   const refit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); };
   window.addEventListener('resize', refit);
@@ -238,7 +266,13 @@
   const PROFILE_FIELDS = [
     { k: 'name', x: 608, y: 167, w: 220.5, v: '박명지', check: v => v.trim() ? '' : '이름을 입력해 주세요' },
     { k: 'grade', x: 844.5, y: 167, w: 220.5, v: '초등 2학년', select: ['초등 1학년', '초등 2학년', '초등 3학년', '초등 4학년', '초등 5학년', '초등 6학년'] },
-    { k: 'birth', x: 608, y: 247, w: 220.5, v: '2019.03.14', mode: 'numeric', check: v => /^\d{4}\.\d{2}\.\d{2}$/.test(v.trim()) ? '' : '생년월일을 2019.03.14처럼 입력해 주세요' },
+    { k: 'birth', x: 608, y: 247, w: 220.5, v: '2019.03.14', date: true, check: v => {
+        const m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(v);
+        if (!m) return '생년월일을 끝까지 입력해 주세요';
+        const y = +m[1], mo = +m[2], d = +m[3], now = new Date();
+        if (y < 1900 || y > now.getFullYear() || mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate()) return '생년월일을 확인해 주세요';
+        return '';
+      } },
     { k: 'guardian', x: 608, y: 366, w: 220.5, v: '김지은', check: v => v.trim() ? '' : '보호자 이름을 입력해 주세요' },
     { k: 'phone', x: 844.5, y: 366, w: 220.5, v: '010-2345-6789', mode: 'tel', check: v => v.replace(/\D/g, '').length >= 10 ? '' : '연락처를 끝까지 입력해 주세요' },
     { k: 'email', x: 608, y: 446, w: 457, v: 'myungji.mom@example.com', mode: 'email', check: v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? '' : '이메일 주소를 확인해 주세요' },
@@ -246,6 +280,59 @@
     { k: 'addr2', x: 881.5, y: 526, w: 183.75, v: '101동 1203호' },
   ];
   let profileState = null;
+  /* 생년월일: 하나의 입력칸처럼 보이지만 년·월·일을 각각 눌러 고르고 숫자 키패드로 입력
+     - 누르면 그 칸 전체가 선택돼 바로 덮어쓰기, 다 채우면 다음 칸으로 자동 이동
+     - 월 첫 자리가 2~9, 일 첫 자리가 4~9면 한 자리로 끝난 것으로 보고 0을 붙여 넘김
+     - 빈 칸에서 지우기를 누르면 앞 칸으로 */
+  function buildDateInput(wrap) {
+    const box = document.createElement('div');
+    box.className = 'pf-input pf-date'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '생년월일');
+    const SEG = [['y', 4, '년'], ['m', 2, '월'], ['d', 2, '일']];
+    const segs = SEG.map(([k, len, label], i) => {
+      const inp = document.createElement('input');
+      inp.className = 'pf-seg pf-seg-' + k; inp.type = 'text';
+      inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; inp.maxLength = len;
+      inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', label);
+      inp.placeholder = k === 'y' ? 'YYYY' : k === 'm' ? 'MM' : 'DD';
+      box.appendChild(inp);
+      if (i < 2) { const dot = document.createElement('span'); dot.className = 'pf-dot'; dot.textContent = '.'; box.appendChild(dot); }
+      return inp;
+    });
+    const [Y, M, D] = segs;
+    const selectAll = inp => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} }, 0);
+    const pad = inp => { if (inp !== Y && inp.value.length === 1 && inp.value !== '0') inp.value = '0' + inp.value; };
+    const next = i => { if (segs[i + 1]) { segs[i + 1].focus(); selectAll(segs[i + 1]); } else segs[i].blur(); };
+    segs.forEach((inp, i) => {
+      inp.addEventListener('focus', () => selectAll(inp));
+      inp.addEventListener('pointerup', e => { e.preventDefault(); selectAll(inp); });
+      inp.addEventListener('blur', () => pad(inp));
+      inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '').slice(0, inp.maxLength);
+        const v = inp.value;
+        const done = v.length === inp.maxLength || (inp === M && v.length === 1 && +v > 1) || (inp === D && v.length === 1 && +v > 3);
+        if (done) { pad(inp); next(i); }
+      });
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        else if (e.key === 'Backspace' && !inp.value && i > 0) { e.preventDefault(); segs[i - 1].focus(); selectAll(segs[i - 1]); }
+        else if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length && i < 2) { e.preventDefault(); next(i); }
+        else if (e.key === 'ArrowLeft' && inp.selectionStart === 0 && i > 0) { e.preventDefault(); segs[i - 1].focus(); selectAll(segs[i - 1]); }
+      });
+    });
+    // 숫자 칸 바깥(빈 곳)을 누르면 비어 있는 첫 칸, 다 차 있으면 년
+    box.addEventListener('pointerdown', e => {
+      if (e.target.classList.contains('pf-seg')) return;
+      e.preventDefault();
+      const t = segs.find(x => !x.value) || Y; t.focus(); selectAll(t);
+    });
+    Object.defineProperty(box, 'value', {
+      get: () => segs.map(x => x.value).join('.'),
+      set: v => { const p = String(v).split('.'); segs.forEach((x, i) => { x.value = p[i] || ''; }); },
+    });
+    box._pad = () => segs.forEach(pad);
+    box.blur = () => segs.forEach(x => x.blur());
+    return box;
+  }
   function buildCharOptions(sec) {
     const av = document.createElement('img');
     av.className = 'pf-avatar'; av.alt = '프로필 캐릭터'; av.draggable = false;
@@ -279,7 +366,9 @@
       wrap.className = 'pf-field';
       Object.assign(wrap.style, { left: f.x + 'px', top: (f.y + 22) + 'px', width: f.w + 'px' });
       let el;
-      if (f.select) {
+      if (f.date) {
+        el = buildDateInput(wrap);
+      } else if (f.select) {
         el = document.createElement('select');
         el.innerHTML = f.select.map(o => `<option>${o}</option>`).join('');
         wrap.classList.add('is-select');
@@ -289,7 +378,7 @@
         if (f.mode === 'numeric') el.inputMode = 'numeric';
         el.autocomplete = 'off'; el.spellcheck = false; el.setAttribute('autocapitalize', 'off');
       }
-      el.className = 'pf-input'; el.setAttribute('aria-label', f.k);
+      if (!f.date) { el.className = 'pf-input'; el.setAttribute('aria-label', f.k); }
       const msg = document.createElement('span'); msg.className = 'pf-msg';
       wrap.append(el, msg);
       sec.appendChild(wrap);
@@ -297,10 +386,19 @@
         const m = f.check ? f.check(el.value) : '';
         wrap.classList.toggle('error', !!m); msg.textContent = m; return !m;
       };
-      el.addEventListener('focus', () => wrap.classList.add('focus'));
-      el.addEventListener('blur', () => { wrap.classList.remove('focus'); validate(); setTimeout(() => { window.scrollTo(0, 0); }, 50); });
-      el.addEventListener('input', () => { if (wrap.classList.contains('error')) validate(); bump(); });
-      el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+      if (f.date) {
+        el.addEventListener('focusin', () => wrap.classList.add('focus'));
+        el.addEventListener('focusout', () => setTimeout(() => {
+          if (el.contains(document.activeElement)) return;
+          wrap.classList.remove('focus'); el._pad(); validate(); window.scrollTo(0, 0);
+        }, 0));
+        el.addEventListener('input', () => { if (wrap.classList.contains('error')) validate(); bump(); });
+      } else {
+        el.addEventListener('focus', () => wrap.classList.add('focus'));
+        el.addEventListener('blur', () => { wrap.classList.remove('focus'); validate(); setTimeout(() => { window.scrollTo(0, 0); }, 50); });
+        el.addEventListener('input', () => { if (wrap.classList.contains('error')) validate(); bump(); });
+        el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+      }
       return { f, el, wrap, validate };
     });
     sec._validate = () => inputs.map(i => i.validate()).every(Boolean);
