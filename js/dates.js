@@ -92,7 +92,6 @@
     const mon = addDays(mondayOf(today()), week * 7);
     txt(layer, weekLabel(mon), { ...centerX(968, 120), top: '50px', ...font(14, 600, TEXT, 28) });
     const plan = lessonPlan(week);
-    const lessonDays = plan.map(p => p.d);
     let sheets = 0;
     for (let i = 0; i < 7; i++) {
       const st = stateOf(week, i), date = addDays(mon, i).getDate();
@@ -101,7 +100,7 @@
       txt(layer, DAYS[i], { ...centerX(cx, 40), top: '166px', ...font(12, isToday ? 700 : 500, isToday ? GREEN : i === 6 ? RED : GRAY, 14) });
       ring(layer, cx - 22, 184, st, date);
       txt(layer, st === 'done' ? '5/5' : isToday ? '3/5' : '-', { ...centerX(cx, 40), top: '232px', ...font(11, 500, isToday ? GREEN : GRAY2, 13) });
-      if (lessonDays.includes(i)) {
+      if (i < 5) {   // 디자인: 월~금 아래 점
         const dot = document.createElement('i'); dot.className = 'ddot';
         Object.assign(dot.style, { left: (cx - 2.5) + 'px', background: st === 'done' ? GREEN_LIGHT : GREEN });
         layer.appendChild(dot);

@@ -161,9 +161,8 @@
                 { x: 280, y: 556, w: 380, h: 44, r: 10, modal: 'soon' },   // 학부모 리포트
                 { x: 280, y: 611, w: 380, h: 44, r: 10, modal: 'soon' },   // 학습 기기 관리
                 { x: 690, y: 611, w: 380, h: 44, r: 10, modal: 'soon' },   // 고객센터
-                { x: 284, y: 670, w: 68, h: 36, r: 8, toast: '프로토타입에서는 로그아웃할 수 없어요' },
-                { x: 690, y: 668, w: 380, h: 44, r: 10, admin: true }],   // 관리자 설정 (전시 모드)
-                toggle: { x: 1021, y: 565 }, adminRow: true },
+                { x: 284, y: 670, w: 68, h: 36, r: 8, toast: '프로토타입에서는 로그아웃할 수 없어요' }],
+                toggle: { x: 1021, y: 565 } },
     profile:  { img: 'img/profile.png', hot: [...lnb('my').map(h => ({ ...h, modal: 'leave', go: undefined, then: h.go })),
                 { x: 264, y: 38, w: 40, h: 40, r: 12, modal: 'leave' },
                 { x: 889, y: 656, w: 70, h: 44, r: 12, modal: 'leave' },
@@ -183,9 +182,6 @@
       sec.insertAdjacentHTML('beforeend', '<video class="char-video" src="media/loading.mp4" poster="media/loading.jpg" muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>');
     }
     if (def.bar) { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = '<i></i>'; sec.appendChild(b); }
-    if (def.adminRow) {
-      sec.insertAdjacentHTML('beforeend', '<div class="admin-row"><b>관리자 설정</b><em class="ex-state"></em><svg viewBox="0 0 7 12"><path d="M1 1l5 5-5 5"/></svg></div>');
-    }
     (def.hot || []).forEach(h => {
       const b = document.createElement('button');
       b.className = 'hit' + (h.dark ? ' dark' : '') + (h.nofb ? ' nofb' : '');
@@ -196,7 +192,6 @@
           if (!sec._validate()) { toast('빨간색으로 표시된 칸을 확인해 주세요'); return; }
           sec._save(); toast('내 정보를 저장했어요'); go('my'); return;
         }
-        if (h.admin) { openAdmin(); return; }
         if (h.toast) toast(h.toast);
         if (h.modal) { pendingNav = h.then || null; openModal(h.modal); return; }
         if (h.go) go(h.go);
@@ -360,7 +355,6 @@
     current = name;
     homeEl.hidden = name !== 'app';
     paintBands(name === 'video' ? 'img/board.png' : SCREENS[name].img);
-    if (name === 'my' && typeof paintExState === 'function') paintExState();
   }
 
   /* ---------- 4. 모달 · 토스트 ---------- */
@@ -868,75 +862,6 @@
   }
   $('#btnUndo').addEventListener('click', undoOp);
   $('#btnRedo').addEventListener('click', redoOp);
-
-  /* ---------- 8-1. 관리자 설정 · 전시 모드 ----------
-     비밀번호(1106)로만 켜고 끔. 브라우저 전체 화면(Fullscreen API)은 쓰지 않음:
-     iPad Safari가 키보드 입력·아래로 쓸기 때 스스로 해제하기 때문.
-     주소창 없는 화면은 '홈 화면에 추가'로 연 앱(standalone)이 담당 — 이 상태는 입력·드래그로 풀리지 않음.
-     홈바·다른 앱 차단은 웹에서 불가 → iPad '사용법 유도된 접근'(암호 1106)과 함께 사용 */
-  const ADMIN_PIN = '1106';
-  const EX_KEY = 'kumon-exhibit';
-  let exhibit = false, pin = '', wakeLock = null;
-  try { exhibit = localStorage.getItem(EX_KEY) === '1'; } catch (_) {}
-  const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
-  async function keepAwake(on) {
-    try {
-      if (on && 'wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
-      } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
-    } catch (_) { wakeLock = null; }
-  }
-  function paintExState() {
-    $$('.ex-state').forEach(e => { e.textContent = exhibit ? '전시 모드 켜짐' : ''; e.classList.toggle('on', exhibit); });
-  }
-  function setExhibit(on) {
-    exhibit = on;
-    try { on ? localStorage.setItem(EX_KEY, '1') : localStorage.removeItem(EX_KEY); } catch (_) {}
-    document.body.classList.toggle('exhibit', on);
-    keepAwake(on);
-    paintExState();
-  }
-  document.addEventListener('visibilitychange', () => { if (exhibit && document.visibilityState === 'visible') keepAwake(true); });
-  // 화면 꺼짐 방지는 터치가 있어야 시작되는 기기가 있어, 전시 모드면 첫 터치 때 한 번 더 요청
-  document.addEventListener('pointerup', () => { if (exhibit && !wakeLock) keepAwake(true); }, true);
-
-  const adm = $('#modal-admin'), adDots = $('#adDots'), adErr = $('#adErr');
-  function paintPin() { $$('i', adDots).forEach((d, i) => d.classList.toggle('on', i < pin.length)); }
-  function openAdmin() {
-    pin = ''; paintPin(); adErr.textContent = ''; adDots.classList.remove('err', 'shake');
-    $('#adDesc').textContent = exhibit ? '전시 모드를 끄려면 비밀번호를 입력해 주세요' : '전시 모드를 켜려면 비밀번호를 입력해 주세요';
-    openModal('admin');
-  }
-  function pinKey(k) {
-    if (adm.hidden || adDots.classList.contains('shake')) return;
-    adErr.textContent = ''; adDots.classList.remove('err');
-    if (k === 'del') { pin = pin.slice(0, -1); paintPin(); return; }
-    if (pin.length >= 4) return;
-    pin += k; paintPin();
-    if (pin.length < 4) return;
-    if (pin === ADMIN_PIN) {
-      const next = !exhibit;
-      const msg = !next ? '전시 모드를 껐어요'
-        : isStandalone() ? '전시 모드를 켰어요' : '전시 모드를 켰어요 · 주소창은 홈 화면 앱으로 열면 사라져요';
-      setTimeout(() => { closeModal(); toast(msg); }, 160);
-      setExhibit(next);
-    } else {
-      adDots.classList.add('err', 'shake'); adErr.textContent = '비밀번호가 맞지 않아요';
-      setTimeout(() => { adDots.classList.remove('shake'); pin = ''; paintPin(); }, 420);
-    }
-  }
-  $$('#adPad button').forEach(b => b.addEventListener('click', () => pinKey(b.dataset.k)));
-  document.addEventListener('keydown', e => {
-    if (adm.hidden) return;
-    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pinKey(e.key); }
-    else if (e.key === 'Backspace') { e.preventDefault(); pinKey('del'); }
-    else if (e.key === 'Escape') closeModal();
-  });
-  $('#modal-admin .ad-close').addEventListener('click', closeModal);
-  document.body.classList.toggle('exhibit', exhibit);
-  if (exhibit) keepAwake(true);
-  paintExState();
 
   /* ---------- 9. 자동 초기화 (전시용) ---------- */
   let idleTimer = null;
