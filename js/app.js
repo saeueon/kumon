@@ -70,7 +70,21 @@
   Object.values(bands).forEach(b => b.addEventListener('click', () => { if (!$('#dim').hidden) closeModal(); }));
   // iOS(사파리·크롬) innerWidth/Height는 회전·툴바 변화 직후 예전 값을 줄 때가 있어
   // 실제 화면을 덮는 #viewport 박스 크기를 기준으로 계산
+  // 홈 화면 앱(standalone)에서 iPadOS가 화면 높이를 상태 표시줄만큼 짧게 알려줘 아래에 빈 띠가 생기는 문제 보정:
+  // 실제 화면(screen) 높이로 문서 높이를 맞춰 홈바 아래까지 꽉 채움
+  const standaloneNow = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  function fixAppHeight() {
+    const root = document.documentElement;
+    if (!standaloneNow()) { root.classList.remove('app-mode'); root.style.removeProperty('--app-h'); return; }
+    root.classList.add('app-mode');
+    const w = window.innerWidth, h = window.innerHeight;
+    const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+    const full = w > h ? a : b;                           // 가로면 짧은 변, 세로면 긴 변
+    const ok = full >= h && full - h <= 120 && Math.abs((w > h ? b : a) - w) <= 2;  // 전체 화면 앱일 때만(분할 화면 제외)
+    root.style.setProperty('--app-h', (ok ? full : h) + 'px');
+  }
   function viewSize() {
+    fixAppHeight();
     const r = viewportEl.getBoundingClientRect();
     return { vw: r.width || window.innerWidth, vh: r.height || window.innerHeight };
   }
@@ -318,13 +332,7 @@
     $('.hs-dock', homeEl).style.bottom = `max(${28 * k}px, env(safe-area-inset-bottom))`;
     $('.hs-dots', homeEl).style.bottom = (153 * k + 4) + 'px';
   }
-  function tickHomeClock() {
-    const d = new Date(), h = d.getHours(), m = d.getMinutes();
-    const ap = h < 12 ? '오전' : '오후', h12 = h % 12 || 12;
-    const days = ['일', '월', '화', '수', '목', '금', '토'];
-    $('#hsTime').textContent = `${ap} ${h12}시 ${m}분  ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
-  }
-  tickHomeClock(); setInterval(tickHomeClock, 15000);
+  // 가짜 상태 표시줄(시간·배터리)은 실제 iPad 상태 표시줄과 겹쳐서 삭제
 
   function go(name) {
     closeModal();
