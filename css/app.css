@@ -439,3 +439,19 @@ img { -webkit-user-drag: none; user-select: none; }
 html.app-mode, html.app-mode body { height: var(--app-h, 100%); }
 html.app-mode body { bottom: auto; }
 html.app-mode #viewport, html.app-mode #home, html.app-mode #rotate { bottom: auto; height: var(--app-h, 100%); }
+
+/* ---------- 날짜 자동 반영 (js/dates.js) ---------- */
+.dyn { position: absolute; inset: 0; pointer-events: none; }
+.dyn .dt { position: absolute; white-space: nowrap; letter-spacing: -0.01em; }
+.dring { position: absolute; width: 44px; height: 44px; }
+.dring svg { position: absolute; inset: 0; display: block; }
+.ddot { position: absolute; top: 249px; width: 5px; height: 5px; border-radius: 50%; }
+.dbar { position: absolute; width: 32px; border-radius: 8px; }
+.dles { position: absolute; left: 777px; width: 292px; height: 48px; border-radius: 14px; background: #F9F9F9; }
+.dles.today { background: #F6FEEB; box-shadow: inset 0 0 0 1px #B9F575; }
+.dles-date { position: absolute; left: 12px; top: 6px; width: 36px; height: 36px; border-radius: 10px; background: #fff; }
+.dles-div { position: absolute; left: 131px; top: 29.5px; width: 1px; height: 8px; background: #C7C7C7; }
+.dles-check { position: absolute; left: 262px; top: 15px; width: 18px; height: 18px; }
+.dles-check svg { display: block; }
+.dles-chip { position: absolute; left: 242px; top: 13px; width: 38px; height: 22px; border-radius: 99px; background: #EBEBEB; color: #808080; font-size: 11px; font-weight: 700; line-height: 22px; text-align: center; }
+.dles-chip.on { background: #59CC03; color: #fff; }
