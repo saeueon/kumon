@@ -401,40 +401,6 @@ img { -webkit-user-drag: none; user-select: none; }
 /* 모든 버튼 상태 전환 0.2초 */
 #chatSend, #palette button, #toolSwatch { transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
 
-/* ---------- 관리자 설정 (더보기 > 설정 > 관리자 설정) ---------- */
-.admin-row { position: absolute; left: 698px; top: 668px; width: 367px; height: 44px; display: flex; align-items: center; pointer-events: none; }
-.admin-row b { font-size: 15px; font-weight: 400; letter-spacing: -0.02em; color: var(--text); }
-.admin-row em { margin-left: auto; margin-right: 12px; font-style: normal; font-size: 13px; font-weight: 500; letter-spacing: -0.01em; color: var(--gray-500); }
-.admin-row em.on { color: var(--green-600); }
-.admin-row svg { width: 7px; height: 12px; fill: none; stroke: #999; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-#modal-admin {
-  left: 396.5px; top: 145px; width: 340px; height: 454px; padding: 32px 24px 24px;
-  border-radius: 20px; background: #fff; box-shadow: 0 16px 48px rgba(0,0,0,.14);
-  display: flex; flex-direction: column; align-items: center;
-}
-#modal-admin[hidden] { display: none; }
-#modal-admin.play { animation: adIn .2s cubic-bezier(.2,.8,.2,1); }
-@keyframes adIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
-#modal-admin strong { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 28px; }
-#modal-admin #adDesc { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--gray-500); letter-spacing: -0.01em; }
-.ad-close { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; padding: 0; cursor: pointer; display: grid; place-items: center; transition: background-color .2s; }
-.ad-close:active { background: rgba(10,10,10,.06); }
-.ad-close svg { width: 20px; height: 20px; fill: none; stroke: #808080; stroke-width: 1.8; stroke-linecap: round; }
-.ad-dots { display: flex; gap: 16px; margin-top: 32px; }
-.ad-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--gray-200); transition: background-color .15s, transform .15s; }
-.ad-dots i.on { background: var(--green); transform: scale(1.08); }
-.ad-dots.err i { background: var(--red); }
-.ad-dots.shake { animation: adShake .36s cubic-bezier(.36,.07,.19,.97); }
-@keyframes adShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
-.ad-err { height: 20px; margin: 12px 0 0; font-size: 13px; line-height: 20px; color: var(--red); letter-spacing: -0.01em; }
-.ad-pad { display: grid; grid-template-columns: repeat(3, 88px); grid-auto-rows: 56px; gap: 8px; margin-top: 16px; }
-.ad-pad button { border: 0; border-radius: 14px; background: var(--gray-50); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); cursor: pointer; transition: background-color .15s; padding: 0; }
-.ad-pad button:active, .ad-pad button.pressed { background: var(--gray-200); }
-@media (hover: hover) { .ad-pad button:hover { background: #F2F2F2; } .ad-close:hover { background: rgba(10,10,10,.04); } }
-.ad-pad .ad-del { display: grid; place-items: center; background: transparent; }
-.ad-pad .ad-del svg { width: 26px; height: 26px; fill: none; stroke: #404040; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-
 /* 홈 화면 앱: 화면 높이를 실제 화면에 맞춤 (아래쪽 빈 띠 방지) */
 html.app-mode, html.app-mode body { height: var(--app-h, 100%); }
 html.app-mode body { bottom: auto; }
