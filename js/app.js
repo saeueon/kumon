@@ -831,14 +831,14 @@
     if (!WIDTH[t]) return;
     ink.setPointerCapture(e.pointerId);
     cur = { t, c: t === 'marker' ? '#FACC15' : S.color, w: WIDTH[t], p: [p], id: e.pointerId };
-    if (t === 'eraser') eraseObjsAt(p);
+    if (t === 'eraser') eraseObjsAt(p, cur);
     redraw();
   });
   ink.addEventListener('pointermove', e => {
     if (!cur || e.pointerId !== cur.id) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     evs.forEach(ev => cur.p.push(pt(ev)));
-    if (cur.t === 'eraser') eraseObjsAt(cur.p[cur.p.length - 1]);
+    if (cur.t === 'eraser') eraseObjsAt(cur.p[cur.p.length - 1], cur);
     redraw();
   });
   const endStroke = e => {
@@ -866,36 +866,47 @@
     setTimeout(() => el.focus(), 0);
   }
 
-  function undoOp() {
-    clearSel();
-    const op = ops.pop(); if (!op) return;
+  // 지우개 한 번으로 지운 텍스트·메모는 그 지우개 자국과 한 묶음(group)으로 되돌림
+  function undoOne() {
+    const op = ops.pop(); if (!op) return null;
     if (op.t === 'del') { op.ref.hidden = false; if (op.ref.el) $('#objs').appendChild(op.ref.el); }
     else if (op.el) op.el.remove();
-    redo.push(op); redraw();
+    redo.push(op); return op;
+  }
+  function redoOne() {
+    const op = redo.pop(); if (!op) return null;
+    if (op.t === 'del') { op.ref.hidden = true; if (op.ref.el) op.ref.el.remove(); }
+    else if (op.el) $('#objs').appendChild(op.el);
+    ops.push(op); return op;
+  }
+  function undoOp() {
+    clearSel();
+    const op = undoOne();
+    if (op && op.group) while (ops.length && ops[ops.length - 1].group === op.group) undoOne();
+    redraw();
   }
   function redoOp() {
     clearSel();
-    const op = redo.pop(); if (!op) return;
-    if (op.t === 'del') { op.ref.hidden = true; if (op.ref.el) op.ref.el.remove(); }
-    else if (op.el) $('#objs').appendChild(op.el);
-    ops.push(op); redraw();
+    const op = redoOne();
+    if (op && op.group) while (redo.length && redo[redo.length - 1].group === op.group) redoOne();
+    redraw();
   }
 
   /* 요소 삭제: 선택(커서) 도구로 눌러 선택 → × 버튼 또는 Delete 키 / 지우개로 텍스트·메모 문지르기
      삭제도 실행 취소·다시 실행 기록에 남김 */
-  function deleteOp(op) {
+  function deleteOp(op, group) {
     if (!op || op.hidden) return;
     op.hidden = true;
     if (op.el) { op.el.blur(); op.el.remove(); }
-    ops.push({ t: 'del', ref: op }); redo.length = 0;
+    ops.push({ t: 'del', ref: op, group }); redo.length = 0;
     if (sel === op) clearSel();
     redraw();
   }
   const domOps = () => ops.filter(o => o.el && !o.hidden);
-  function eraseObjsAt(p) {
+  function eraseObjsAt(p, stroke) {
     domOps().forEach(o => {
       const el = o.el, x = el.offsetLeft, y = el.offsetTop;
-      if (p.x >= x - 6 && p.x <= x + el.offsetWidth + 6 && p.y >= y - 6 && p.y <= y + el.offsetHeight + 6) deleteOp(o);
+      if (p.x >= x - 6 && p.x <= x + el.offsetWidth + 6 && p.y >= y - 6 && p.y <= y + el.offsetHeight + 6) { stroke.group = stroke.group || {}; deleteOp(o, stroke.group); }
     });
   }
   function distSeg(p, a, b) {
