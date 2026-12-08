@@ -57,7 +57,9 @@ img { -webkit-user-drag: none; user-select: none; }
 
 .screen { position: absolute; inset: 0; overflow: hidden; }
 .screen[hidden] { display: none; }
-.screen > .bg { position: absolute; left: 0; top: 0; width: 1133px; height: 744px; display: block; pointer-events: none; }
+.screen > .bg, #docZoom > .bg { position: absolute; left: 0; top: 0; width: 1133px; height: 744px; display: block; pointer-events: none; }
+#docZoom { position: absolute; left: 0; top: 0; width: 1133px; height: 744px; transform-origin: 0 0; }
+#scr-video { touch-action: none; }
 
 /* 투명 터치 영역 + 누름 피드백 */
 .hit {
