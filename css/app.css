@@ -412,13 +412,13 @@ img { -webkit-user-drag: none; user-select: none; }
 
 /* ---------- 관리자 설정 (더보기 > 설정 > 관리자 설정) ---------- */
 .admin-row { position: absolute; left: 698px; top: 668px; width: 367px; height: 44px; display: flex; align-items: center; pointer-events: none; }
-.admin-row b { font-size: 15px; font-weight: 500; letter-spacing: -0.02em; color: var(--text); }
+.admin-row b { font-size: 15px; font-weight: 400; letter-spacing: -0.02em; color: var(--text); }
 .admin-row em { margin-left: auto; margin-right: 12px; font-style: normal; font-size: 13px; font-weight: 500; letter-spacing: -0.01em; color: var(--gray-500); }
 .admin-row em.on { color: var(--green-600); }
 .admin-row svg { width: 7px; height: 12px; fill: none; stroke: #999; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 #modal-admin {
-  left: 396.5px; top: 120px; width: 340px; height: 504px; padding: 32px 24px 24px;
+  left: 396.5px; top: 145px; width: 340px; height: 454px; padding: 32px 24px 24px;
   border-radius: 20px; background: #fff; box-shadow: 0 16px 48px rgba(0,0,0,.14);
   display: flex; flex-direction: column; align-items: center;
 }
