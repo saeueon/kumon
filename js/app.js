@@ -347,6 +347,7 @@
     } else {
       const sec = built[name] || buildScreen(name);
       sec.hidden = false;
+      if (window.KumonDates) window.KumonDates.render(name, sec);
       const def = SCREENS[name];
       if (name === 'profile' && sec._reset && current !== 'profile') sec._reset();
       play($('.char-video', sec));
