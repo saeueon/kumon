@@ -88,6 +88,7 @@ img { -webkit-user-drag: none; user-select: none; }
 #ink.cursor { pointer-events: none; }
 #objs { position: absolute; inset: 0; pointer-events: none; }
 #objs > * { pointer-events: auto; }
+#objs.pass > * { pointer-events: none; }
 /* 판서 요소 선택 (선택 도구) */
 .sel-box { position: absolute; border: 1.5px dashed #59CC03; border-radius: 8px; pointer-events: none; }
 .sel-box[hidden] { display: none; }
