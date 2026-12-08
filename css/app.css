@@ -331,15 +331,6 @@ img { -webkit-user-drag: none; user-select: none; }
   color: #fff; letter-spacing: 0; --k: 1;
 }
 #home[hidden] { display: none; }
-.hs-status {
-  position: absolute; left: 0; right: 0; top: 0; height: calc(32px * var(--k));
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 max(calc(16px * var(--k)), env(safe-area-inset-right)) 0 max(calc(16px * var(--k)), env(safe-area-inset-left));
-  font-size: calc(14px * var(--k)); font-weight: 500; text-shadow: 0 0 6px rgba(0,0,0,.15);
-}
-.hs-right { display: flex; align-items: center; gap: calc(5px * var(--k)); }
-.hs-wifi { width: calc(17px * var(--k)); height: calc(12px * var(--k)); }
-.hs-batt { width: calc(27px * var(--k)); height: calc(13px * var(--k)); }
 .hs-grid { position: absolute; inset: 0; pointer-events: none; }
 .hs-app {
   position: absolute; width: calc(68px * var(--k)); pointer-events: auto;
@@ -443,3 +434,8 @@ img { -webkit-user-drag: none; user-select: none; }
 @media (hover: hover) { .ad-pad button:hover { background: #F2F2F2; } .ad-close:hover { background: rgba(10,10,10,.04); } }
 .ad-pad .ad-del { display: grid; place-items: center; background: transparent; }
 .ad-pad .ad-del svg { width: 26px; height: 26px; fill: none; stroke: #404040; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+
+/* 홈 화면 앱: 화면 높이를 실제 화면에 맞춤 (아래쪽 빈 띠 방지) */
+html.app-mode, html.app-mode body { height: var(--app-h, 100%); }
+html.app-mode body { bottom: auto; }
+html.app-mode #viewport, html.app-mode #home, html.app-mode #rotate { bottom: auto; height: var(--app-h, 100%); }
