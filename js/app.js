@@ -143,7 +143,7 @@
   const LNB = { main: 104, schedule: 164, books: 224, my: 284 };
   const lnb = cur => Object.entries(LNB).filter(([k]) => k !== cur)
     .map(([k, y]) => ({ x: 16, y, w: 191, h: 52, r: 12, go: k }));
-  const profileCard = { x: 20, y: 666, w: 176, h: 56, r: 12, go: 'my' };
+  const profileCard = { x: 20, y: 658, w: 176, h: 56, r: 12, go: 'my' };
 
   // 교재: 우상단 탭(전체·국어·수학·영어)으로 과목별 교재 화면 전환
   const BOOK_TABS = [['books', 871], ['books_ko', 926], ['books_ma', 981], ['books_en', 1036]];
@@ -859,6 +859,11 @@
   input.addEventListener('blur', () => setTimeout(() => { window.scrollTo(0, 0); fit(); }, 50));
 
   /* ---------- 8. 판서 ---------- */
+  // 문제지(배경·교재·선생님 판서·내 판서)를 한 묶음으로 감싸 핀치 줌 때 함께 확대
+  const docZoom = document.createElement('div');
+  docZoom.id = 'docZoom';
+  { const v = $('#scr-video'); v.insertBefore(docZoom, v.firstChild);
+    ['#scr-video > .bg', '#bookPages', '#tInk', '#ink', '#objs'].forEach(q => docZoom.appendChild($(q))); }
   const ink = $('#ink'), ctx = ink.getContext('2d');
   const PAGES = [null, ['img/book/9a.jpg', 'img/book/9b.jpg', '9a', '9b'], ['img/book/82a.jpg', 'img/book/82b.jpg', '82a', '82b']];
   const book = PAGES.map(() => ({ ops: [], redo: [], els: [] }));
@@ -869,7 +874,7 @@
     $$('#objs > *').forEach(el => el.remove());
     page = n; ops = book[n].ops; redo = book[n].redo; cur = null;
     ops.forEach(o => { if (o.el && !o.hidden) $('#objs').appendChild(o.el); });
-    clearSel();
+    clearSel(); if (typeof resetZoom === 'function' && zoomZ !== 1) resetZoom();
     const pg = PAGES[n];
     $('#bookPages').hidden = !pg;
     if (pg) { $('#bookL').style.backgroundImage = `url(${pg[0]})`; $('#bookR').style.backgroundImage = `url(${pg[1]})`; }
@@ -887,7 +892,7 @@
   $('#pgPrev').addEventListener('click', () => setPage(page - 1));
   $('#pgNext').addEventListener('click', () => setPage(page + 1));
   function resizeInk() {
-    const want = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale));
+    const want = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale * (typeof zoomZ === 'number' ? zoomZ : 1)));
     if (Math.abs(want - dpr) < 0.01 && ink.width === Math.round(W * dpr)) return;
     dpr = want;
     ink.width = Math.round(W * dpr); ink.height = Math.round(H * dpr);
@@ -903,7 +908,7 @@
     ctx.strokeStyle = op.c; ctx.lineWidth = op.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   }
   function drawOp(op) {
-    if (op.hidden || op.t === 'del' || op.t === 'text' || op.t === 'memo') return;
+    if (op.hidden || op.t === 'del' || op.t === 'move' || op.t === 'text' || op.t === 'memo') return;
     ctx.save(); strokeStyle(op);
     const p = op.p;
     ctx.beginPath();
@@ -930,11 +935,11 @@
     ops.forEach(drawOp);
     if (cur) drawOp(cur);
   }
-  function clearInk() { clearSel(); book.forEach(b => { b.ops = []; b.redo = []; }); page = 0; ops = book[0].ops; redo = book[0].redo; cur = null; $('#objs').innerHTML = ''; setPage(0); }
+  function clearInk() { clearSel(); if (zoomZ !== 1) resetZoom(); book.forEach(b => { b.ops = []; b.redo = []; }); page = 0; ops = book[0].ops; redo = book[0].redo; cur = null; $('#objs').innerHTML = ''; setPage(0); }
 
   const WIDTH = { pen: 3, marker: 18, eraser: 26, shape: 3, line: 3 };
   ink.addEventListener('pointerdown', e => {
-    if (current !== 'video') return;
+    if (current !== 'video' || pinch || touches.size > 1) return;
     $('#palette').hidden = true;
     const t = S.tool, p = pt(e);
     if (t === 'text') { addText(p); return; }
@@ -981,12 +986,14 @@
   function undoOne() {
     const op = ops.pop(); if (!op) return null;
     if (op.t === 'del') { op.ref.hidden = false; if (op.ref.el) $('#objs').appendChild(op.ref.el); }
+    else if (op.t === 'move') translateOp(op.ref, -op.dx, -op.dy);
     else if (op.el) op.el.remove();
     redo.push(op); return op;
   }
   function redoOne() {
     const op = redo.pop(); if (!op) return null;
     if (op.t === 'del') { op.ref.hidden = true; if (op.ref.el) op.ref.el.remove(); }
+    else if (op.t === 'move') translateOp(op.ref, op.dx, op.dy);
     else if (op.el) $('#objs').appendChild(op.el);
     ops.push(op); return op;
   }
@@ -1046,7 +1053,7 @@
   const selBox = document.createElement('div');
   selBox.className = 'sel-box'; selBox.hidden = true;
   selBox.innerHTML = '<button class="sel-del" aria-label="삭제"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
-  $('#objs').after(selBox);
+  $('#objs').after(selBox);   // #docZoom 안 → 확대해도 선택 테두리가 요소에 맞음
   let sel = null;
   function clearSel() { sel = null; selBox.hidden = true; }
   function select(op) {
@@ -1056,20 +1063,99 @@
   }
   $('.sel-del', selBox).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   $('.sel-del', selBox).addEventListener('click', e => { e.stopPropagation(); deleteOp(sel); });
+  // 요소 옮기기
+  function translateOp(op, dx, dy) {
+    if (op.el) { op.el.style.left = (parseFloat(op.el.style.left) + dx) + 'px'; op.el.style.top = (parseFloat(op.el.style.top) + dy) + 'px'; }
+    else if (op.p) op.p.forEach(q => { q.x += dx; q.y += dy; });
+    if (sel === op) select(op);
+    redraw();
+  }
+  let drag = null;
   // 선택 도구일 때는 판서 캔버스가 터치를 통과시키므로 화상 수업 화면에서 직접 받음
+  //  - 요소를 누르면 선택(× 버튼), 누른 채 끌면 이동 / 선택 테두리 안을 끌어도 이동
   $('#scr-video').addEventListener('pointerdown', e => {
-    if (current !== 'video' || S.tool !== 'cursor') return;
-    const objEl = e.target.closest('#objs > *');
-    if (objEl) {
-      e.preventDefault();                        // 선택 도구에서는 글자 편집 대신 선택
-      const op = domOps().find(o => o.el === objEl); if (op) select(op);
-      return;
-    }
-    if (e.target.closest('#pdoc, #pvid, #pager, #ai, .sel-box, button')) return;
+    if (current !== 'video' || S.tool !== 'cursor' || pinch || touches.size > 1) return;
+    if (e.target.closest('#pdoc, #pvid, #pager, #ai, .sel-del, button')) return;
     const p = pt(e);
-    for (let i = ops.length - 1; i >= 0; i--) if (hitOp(ops[i], p)) { select(ops[i]); return; }
-    clearSel();
+    const objEl = e.target.closest('#objs > *');
+    let op = objEl ? domOps().find(o => o.el === objEl) : null;
+    if (!op && sel) { const b = bboxOf(sel); if (p.x >= b.x - 6 && p.x <= b.x + b.w + 6 && p.y >= b.y - 6 && p.y <= b.y + b.h + 6) op = sel; }
+    if (!op) for (let i = ops.length - 1; i >= 0; i--) if (hitOp(ops[i], p)) { op = ops[i]; break; }
+    if (!op) { clearSel(); return; }
+    e.preventDefault();                          // 선택 도구에서는 글자 편집 대신 선택·이동
+    select(op);
+    drag = { op, id: e.pointerId, last: p, dx: 0, dy: 0 };
   });
+  window.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (pinch) { endDrag(); return; }
+    const p = pt(e), dx = p.x - drag.last.x, dy = p.y - drag.last.y;
+    drag.last = p; drag.dx += dx; drag.dy += dy;
+    translateOp(drag.op, dx, dy);
+  });
+  function endDrag() {
+    if (!drag) return;
+    if (Math.abs(drag.dx) + Math.abs(drag.dy) > 1) { ops.push({ t: 'move', ref: drag.op, dx: drag.dx, dy: drag.dy }); redo.length = 0; }
+    drag = null;
+  }
+  window.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(); });
+  window.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(); });
+
+  /* 문제지 핀치 줌: 두 손가락으로 벌리면 확대(최대 3배), 확대한 상태에서 두 손가락으로 이동.
+     트랙패드는 핀치(ctrl+휠)로 확대, 두 손가락 스크롤로 이동. 1배 근처까지 줄이면 원래대로 */
+  let zoomZ = 1, zoomX = 0, zoomY = 0, pinch = null;
+  const touches = new Map();
+  const stagePt = e => { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
+  function applyZoom(z, tx, ty) {
+    zoomZ = Math.max(1, Math.min(3, z));
+    zoomX = Math.min(0, Math.max(W - W * zoomZ, tx));
+    zoomY = Math.min(0, Math.max(H - H * zoomZ, ty));
+    docZoom.style.transform = zoomZ === 1 ? '' : `translate(${zoomX}px, ${zoomY}px) scale(${zoomZ})`;
+  }
+  function zoomAround(m, z) {                     // 화면 위 점 m이 가리키는 문제지 위치를 고정한 채 배율 변경
+    const c = { x: (m.x - zoomX) / zoomZ, y: (m.y - zoomY) / zoomZ };
+    applyZoom(z, m.x - c.x * Math.max(1, Math.min(3, z)), m.y - c.y * Math.max(1, Math.min(3, z)));
+  }
+  function resetZoom() { pinch = null; applyZoom(1, 0, 0); resizeInk(); }
+  const onDoc = e => !e.target.closest('#pdoc, #pvid, #pager, #ai, #modals, .modal, #dim');
+  const vid = $('#scr-video');
+  vid.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !onDoc(e)) return;
+    touches.set(e.pointerId, stagePt(e));
+    if (touches.size === 2) {
+      // 두 번째 손가락: 그리던 획은 취소하고 핀치 시작
+      if (cur) { cur = null; redraw(); }
+      if (drag) { drag = null; }
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoomZ, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+                c: { x: ((a.x + b.x) / 2 - zoomX) / zoomZ, y: ((a.y + b.y) / 2 - zoomY) / zoomZ } };
+    }
+  }, true);
+  vid.addEventListener('pointermove', e => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, stagePt(e));
+    if (!pinch || touches.size < 2) return;
+    const [a, b] = [...touches.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const z = Math.max(1, Math.min(3, pinch.z * d / pinch.d));
+    applyZoom(z, m.x - pinch.c.x * z, m.y - pinch.c.y * z);   // 손가락 사이 지점이 문제지의 같은 곳에 머무름
+  }, true);
+  const lift = e => {
+    if (!touches.delete(e.pointerId)) return;
+    if (touches.size < 2 && pinch) { pinch = null; if (zoomZ < 1.05) applyZoom(1, 0, 0); resizeInk(); }
+  };
+  vid.addEventListener('pointerup', lift, true);
+  vid.addEventListener('pointercancel', lift, true);
+  vid.addEventListener('wheel', e => {
+    if (current !== 'video' || !onDoc(e)) return;
+    e.preventDefault();
+    if (e.ctrlKey) zoomAround(stagePt(e), zoomZ * Math.exp(-e.deltaY / 100));
+    else if (zoomZ > 1) applyZoom(zoomZ, zoomX - e.deltaX / scale, zoomY - e.deltaY / scale);
+    clearTimeout(vid._zt); vid._zt = setTimeout(() => { if (zoomZ < 1.05) applyZoom(1, 0, 0); resizeInk(); }, 200);
+  }, { passive: false });
+  // iOS Safari 자체 화면 확대(제스처) 막기 — 확대는 문제지에만
+  ['gesturestart', 'gesturechange'].forEach(t => vid.addEventListener(t, e => e.preventDefault()));
+
   document.addEventListener('keydown', e => {
     if (!sel || current !== 'video') return;
     const a = document.activeElement;
