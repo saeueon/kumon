@@ -198,6 +198,17 @@
       });
       sec.appendChild(b);
     });
+    // LNB 상단 로고 → 홈 (호버 이미지 순서가 어긋나지 않도록 맨 뒤에 추가)
+    if (name !== 'main' && def.hot && def.hot.some(h => h.x === 16 && h.w === 191)) {
+      const lg = document.createElement('button');
+      lg.className = 'hit nofb logo-hit'; lg.setAttribute('aria-label', '홈으로');
+      Object.assign(lg.style, { left: '24px', top: '32px', width: '170px', height: '48px', borderRadius: '10px' });
+      lg.addEventListener('click', () => {
+        if (name === 'profile') { pendingNav = 'main'; openModal('leave'); return; }
+        go('main');
+      });
+      sec.appendChild(lg);
+    }
     if (def.toggle) {
       const t = document.createElement('button');
       t.className = 'toggle'; t.setAttribute('aria-label', '학습 알림 받기');
@@ -456,7 +467,7 @@
       return;
     }
     $('#palette').hidden = true;
-    S.tool = t; renderDoc();
+    S.tool = t; clearSel(); renderDoc();
   }
 
   function renderDoc() {
@@ -744,7 +755,8 @@
     book[page].ops = ops; book[page].redo = redo;
     $$('#objs > *').forEach(el => el.remove());
     page = n; ops = book[n].ops; redo = book[n].redo; cur = null;
-    ops.forEach(o => { if (o.el) $('#objs').appendChild(o.el); });
+    ops.forEach(o => { if (o.el && !o.hidden) $('#objs').appendChild(o.el); });
+    clearSel();
     const pg = PAGES[n];
     $('#bookPages').hidden = !pg;
     if (pg) { $('#bookL').style.backgroundImage = `url(${pg[0]})`; $('#bookR').style.backgroundImage = `url(${pg[1]})`; }
@@ -778,7 +790,7 @@
     ctx.strokeStyle = op.c; ctx.lineWidth = op.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   }
   function drawOp(op) {
-    if (op.t === 'text' || op.t === 'memo') return;
+    if (op.hidden || op.t === 'del' || op.t === 'text' || op.t === 'memo') return;
     ctx.save(); strokeStyle(op);
     const p = op.p;
     ctx.beginPath();
@@ -805,7 +817,7 @@
     ops.forEach(drawOp);
     if (cur) drawOp(cur);
   }
-  function clearInk() { book.forEach(b => { b.ops = []; b.redo = []; }); page = 0; ops = book[0].ops; redo = book[0].redo; cur = null; $('#objs').innerHTML = ''; setPage(0); }
+  function clearInk() { clearSel(); book.forEach(b => { b.ops = []; b.redo = []; }); page = 0; ops = book[0].ops; redo = book[0].redo; cur = null; $('#objs').innerHTML = ''; setPage(0); }
 
   const WIDTH = { pen: 3, marker: 18, eraser: 26, shape: 3, line: 3 };
   ink.addEventListener('pointerdown', e => {
@@ -817,12 +829,14 @@
     if (!WIDTH[t]) return;
     ink.setPointerCapture(e.pointerId);
     cur = { t, c: t === 'marker' ? '#FACC15' : S.color, w: WIDTH[t], p: [p], id: e.pointerId };
+    if (t === 'eraser') eraseObjsAt(p);
     redraw();
   });
   ink.addEventListener('pointermove', e => {
     if (!cur || e.pointerId !== cur.id) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     evs.forEach(ev => cur.p.push(pt(ev)));
+    if (cur.t === 'eraser') eraseObjsAt(cur.p[cur.p.length - 1]);
     redraw();
   });
   const endStroke = e => {
@@ -851,15 +865,94 @@
   }
 
   function undoOp() {
+    clearSel();
     const op = ops.pop(); if (!op) return;
-    if (op.el) op.el.remove();
+    if (op.t === 'del') { op.ref.hidden = false; if (op.ref.el) $('#objs').appendChild(op.ref.el); }
+    else if (op.el) op.el.remove();
     redo.push(op); redraw();
   }
   function redoOp() {
+    clearSel();
     const op = redo.pop(); if (!op) return;
-    if (op.el) $('#objs').appendChild(op.el);
+    if (op.t === 'del') { op.ref.hidden = true; if (op.ref.el) op.ref.el.remove(); }
+    else if (op.el) $('#objs').appendChild(op.el);
     ops.push(op); redraw();
   }
+
+  /* 요소 삭제: 선택(커서) 도구로 눌러 선택 → × 버튼 또는 Delete 키 / 지우개로 텍스트·메모 문지르기
+     삭제도 실행 취소·다시 실행 기록에 남김 */
+  function deleteOp(op) {
+    if (!op || op.hidden) return;
+    op.hidden = true;
+    if (op.el) { op.el.blur(); op.el.remove(); }
+    ops.push({ t: 'del', ref: op }); redo.length = 0;
+    if (sel === op) clearSel();
+    redraw();
+  }
+  const domOps = () => ops.filter(o => o.el && !o.hidden);
+  function eraseObjsAt(p) {
+    domOps().forEach(o => {
+      const el = o.el, x = el.offsetLeft, y = el.offsetTop;
+      if (p.x >= x - 6 && p.x <= x + el.offsetWidth + 6 && p.y >= y - 6 && p.y <= y + el.offsetHeight + 6) deleteOp(o);
+    });
+  }
+  function distSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function hitOp(op, p) {
+    if (op.hidden || !op.p || op.t === 'eraser') return false;
+    const tol = Math.max(12, op.w / 2 + 8), pts = op.p, a = pts[0], b = pts[pts.length - 1];
+    if (op.t === 'shape') {
+      const x0 = Math.min(a.x, b.x) - tol, x1 = Math.max(a.x, b.x) + tol, y0 = Math.min(a.y, b.y) - tol, y1 = Math.max(a.y, b.y) + tol;
+      return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+    }
+    if (op.t === 'line') return distSeg(p, a, b) <= tol;
+    for (let i = 0; i < pts.length; i++) if (distSeg(p, pts[i], pts[Math.min(i + 1, pts.length - 1)]) <= tol) return true;
+    return false;
+  }
+  function bboxOf(op) {
+    if (op.el) return { x: op.el.offsetLeft, y: op.el.offsetTop, w: op.el.offsetWidth, h: op.el.offsetHeight };
+    const pts = op.t === 'shape' || op.t === 'line' ? [op.p[0], op.p[op.p.length - 1]] : op.p;
+    const xs = pts.map(q => q.x), ys = pts.map(q => q.y), pad = op.w / 2;
+    const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
+    return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
+  }
+  const selBox = document.createElement('div');
+  selBox.className = 'sel-box'; selBox.hidden = true;
+  selBox.innerHTML = '<button class="sel-del" aria-label="삭제"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
+  $('#objs').after(selBox);
+  let sel = null;
+  function clearSel() { sel = null; selBox.hidden = true; }
+  function select(op) {
+    sel = op; const b = bboxOf(op), m = 6;
+    Object.assign(selBox.style, { left: (b.x - m) + 'px', top: (b.y - m) + 'px', width: (b.w + m * 2) + 'px', height: (b.h + m * 2) + 'px' });
+    selBox.hidden = false;
+  }
+  $('.sel-del', selBox).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  $('.sel-del', selBox).addEventListener('click', e => { e.stopPropagation(); deleteOp(sel); });
+  // 선택 도구일 때는 판서 캔버스가 터치를 통과시키므로 화상 수업 화면에서 직접 받음
+  $('#scr-video').addEventListener('pointerdown', e => {
+    if (current !== 'video' || S.tool !== 'cursor') return;
+    const objEl = e.target.closest('#objs > *');
+    if (objEl) {
+      e.preventDefault();                        // 선택 도구에서는 글자 편집 대신 선택
+      const op = domOps().find(o => o.el === objEl); if (op) select(op);
+      return;
+    }
+    if (e.target.closest('#pdoc, #pvid, #pager, #ai, .sel-box, button')) return;
+    const p = pt(e);
+    for (let i = ops.length - 1; i >= 0; i--) if (hitOp(ops[i], p)) { select(ops[i]); return; }
+    clearSel();
+  });
+  document.addEventListener('keydown', e => {
+    if (!sel || current !== 'video') return;
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteOp(sel); }
+    else if (e.key === 'Escape') clearSel();
+  });
   $('#btnUndo').addEventListener('click', undoOp);
   $('#btnRedo').addEventListener('click', redoOp);
 
