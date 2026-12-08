@@ -383,7 +383,7 @@
     const t = $('#toast');
     t.textContent = msg; t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => t.classList.remove('show'), msg.length > 20 ? 3200 : 1800);
   }
 
   /* ---------- 5. 누름 피드백 (터치 즉시 반응) ---------- */
@@ -861,31 +861,15 @@
   $('#btnRedo').addEventListener('click', redoOp);
 
   /* ---------- 8-1. 관리자 설정 · 전시 모드 ----------
-     비밀번호(1106)로 켜고 끔. 켜면: 브라우저 전체 화면(주소창 숨김) + 화면 꺼짐 방지,
-     관람객이 전체 화면을 풀어도 다음 터치에 다시 전체 화면으로 돌아감.
-     ※ 홈바 제스처·다른 앱 차단은 웹에서 불가 → iPad '사용법 유도된 접근'과 함께 사용 */
+     비밀번호(1106)로만 켜고 끔. 브라우저 전체 화면(Fullscreen API)은 쓰지 않음:
+     iPad Safari가 키보드 입력·아래로 쓸기 때 스스로 해제하기 때문.
+     주소창 없는 화면은 '홈 화면에 추가'로 연 앱(standalone)이 담당 — 이 상태는 입력·드래그로 풀리지 않음.
+     홈바·다른 앱 차단은 웹에서 불가 → iPad '사용법 유도된 접근'(암호 1106)과 함께 사용 */
   const ADMIN_PIN = '1106';
   const EX_KEY = 'kumon-exhibit';
   let exhibit = false, pin = '', wakeLock = null;
   try { exhibit = localStorage.getItem(EX_KEY) === '1'; } catch (_) {}
-  const docEl = document.documentElement;
   const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
-  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
-  const canFs = () => !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
-  function enterFs() {
-    if (isStandalone() || fsElement() || !canFs()) return;
-    try {
-      const r = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: 'hide' }) : docEl.webkitRequestFullscreen();
-      if (r && r.catch) r.catch(() => {});
-    } catch (_) {}
-  }
-  function exitFs() {
-    if (!fsElement()) return;
-    try {
-      const r = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
-      if (r && r.catch) r.catch(() => {});
-    } catch (_) {}
-  }
   async function keepAwake(on) {
     try {
       if (on && 'wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
@@ -901,13 +885,12 @@
     exhibit = on;
     try { on ? localStorage.setItem(EX_KEY, '1') : localStorage.removeItem(EX_KEY); } catch (_) {}
     document.body.classList.toggle('exhibit', on);
-    if (on) { enterFs(); keepAwake(true); } else { exitFs(); keepAwake(false); }
+    keepAwake(on);
     paintExState();
   }
-  // 전시 모드 중 전체 화면이 풀리면(아래로 쓸기 등) 다음 터치에서 다시 전체 화면 — 브라우저 정책상 터치가 있어야 함
-  const relock = () => { if (exhibit) { enterFs(); keepAwake(true); } };
-  ['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, relock, true));
   document.addEventListener('visibilitychange', () => { if (exhibit && document.visibilityState === 'visible') keepAwake(true); });
+  // 화면 꺼짐 방지는 터치가 있어야 시작되는 기기가 있어, 전시 모드면 첫 터치 때 한 번 더 요청
+  document.addEventListener('pointerup', () => { if (exhibit && !wakeLock) keepAwake(true); }, true);
 
   const adm = $('#modal-admin'), adDots = $('#adDots'), adErr = $('#adErr');
   function paintPin() { $$('i', adDots).forEach((d, i) => d.classList.toggle('on', i < pin.length)); }
@@ -925,8 +908,10 @@
     if (pin.length < 4) return;
     if (pin === ADMIN_PIN) {
       const next = !exhibit;
-      setTimeout(() => { closeModal(); toast(next ? '전시 모드를 켰어요' : '전시 모드를 껐어요'); }, 160);
-      setExhibit(next);   // 마지막 숫자 터치(사용자 동작) 안에서 바로 전체 화면 요청
+      const msg = !next ? '전시 모드를 껐어요'
+        : isStandalone() ? '전시 모드를 켰어요' : '전시 모드를 켰어요 · 주소창은 홈 화면 앱으로 열면 사라져요';
+      setTimeout(() => { closeModal(); toast(msg); }, 160);
+      setExhibit(next);
     } else {
       adDots.classList.add('err', 'shake'); adErr.textContent = '비밀번호가 맞지 않아요';
       setTimeout(() => { adDots.classList.remove('shake'); pin = ''; paintPin(); }, 420);
@@ -941,6 +926,7 @@
   });
   $('#modal-admin .ad-close').addEventListener('click', closeModal);
   document.body.classList.toggle('exhibit', exhibit);
+  if (exhibit) keepAwake(true);
   paintExState();
 
   /* ---------- 9. 자동 초기화 (전시용) ---------- */
